@@ -2419,5 +2419,191 @@ $('emailForm').addEventListener('submit', async (ev) => {
 try { $('loginLogo').src = LOGO; } catch (e) {}
 boot();
 </script>
+<script>
+/* ===================== اللغة: عربي / English ===================== */
+(function () {
+  const D = {
+    'مرحباً': 'Welcome', 'الرئيسية': 'Home', 'تسجيل مصروف': 'Add expense', 'مصروفاتي': 'My expenses', 'ملخص الشهر': 'Monthly summary',
+    'الطلبات': 'Requests', 'الطلبات ▾': 'Requests ▾', 'طلب اعتماد': 'Approval request', 'طلب تعزيز عهدة': 'Custody top-up request', 'الإعدادات': 'Settings',
+    'تسجيل الخروج': 'Log out', 'مصروفات العهد': 'Custody Expenses', 'سجّل الدخول باسم المستخدم والرمز السري': 'Sign in with your username and PIN',
+    'اسم المستخدم': 'Username', 'الرمز السري': 'PIN', 'دخول': 'Sign in', 'إنشاء حساب': 'Create account', 'ابحث عن اسمك': 'Find your name',
+    'اسمك في سجل العهد': 'Your name in the custody register', 'اسم المستخدم (بالإنجليزي)': 'Username (English letters)', 'تأكيد الرمز': 'Confirm PIN',
+    'رقم الجوال': 'Mobile number', 'إنشاء الحساب': 'Create account',
+    'طلبك يوصل للإدارة، وبعد الموافقة تقدر تدخل باسم المستخدم والرمز': 'Your request goes to management; after approval you can sign in with your username and PIN',
+    'تم إرسال طلبك': 'Your request was sent', 'بعد موافقة الإدارة ادخل باسم المستخدم والرمز اللي اخترتهم': 'After management approves, sign in with the username and PIN you chose',
+    'الرجوع لتسجيل الدخول': 'Back to sign in', 'الرصيد الحالي': 'Current balance', 'ر.س': 'SAR', 'رصيد دفتر العهدة': 'Custody ledger balance',
+    'مصروفات لم تُرحَّل بعد': 'Expenses not yet posted', 'الرصيد الحالي = رصيد دفتر العهدة − المصروفات اللي لسه ما اترحّلتش للدفتر': 'Current balance = ledger balance − expenses not yet posted to the ledger',
+    'تسجيل مصروف جديد': 'Add new expense', 'صوّر الفاتورة وسيتم قراءتها تلقائياً': 'Snap the invoice and it will be read automatically',
+    'مصروفات فريقي': 'My team’s expenses', 'المبلغ المطلوب (ر.س)': 'Requested amount (SAR)', 'السبب': 'Reason', 'الاستعجال': 'Urgency', 'عادي': 'Normal', 'عاجل': 'Urgent',
+    'مرفق (اختياري)': 'Attachment (optional)', 'إرسال الطلب': 'Send request', 'طلباتي': 'My requests', 'الشهر': 'Month', 'المشرفين': 'Supervisors',
+    'المصروفات': 'Expenses', 'المشرف': 'Supervisor', 'الحالة': 'Status', 'بانتظار التصفية': 'Awaiting settlement', 'مُرحّل': 'Posted', 'الكل': 'All',
+    'من تاريخ': 'From date', 'إلى تاريخ': 'To date', 'بحث': 'Search', 'طلبات الاعتماد': 'Approval requests', 'بانتظار قرارك': 'Awaiting your decision',
+    'طلب اعتماد جديد': 'New approval request', 'الطلب يوصل لمدير العمليات للاعتماد أو الرفض': 'The request goes to the operations manager for approval or rejection',
+    'موضوع الطلب': 'Subject', 'التفاصيل': 'Details', 'المبلغ التقريبي (اختياري)': 'Estimated amount (optional)', 'مرفق — صورة أو عرض سعر (اختياري)': 'Attachment — photo or quotation (optional)',
+    'المظهر': 'Appearance', 'فاتح': 'Light', 'داكن': 'Dark', 'تلقائي': 'Auto', 'فروعي': 'My branches',
+    'الفروع المحددة من الإدارة تظهر أولاً — وتقدر تضيف عليها فروع تانية انت مسؤول عنها': 'Branches assigned by management appear first — you can add other branches you are responsible for',
+    'حفظ فروعي': 'Save my branches', 'البريد الإلكتروني': 'Email', 'لاستلام إشعارات طلبات الاعتماد': 'To receive approval request notifications', 'حفظ البريد': 'Save email',
+    'حفظ رقم الجوال': 'Save mobile number', 'الرمز الحالي': 'Current PIN', 'الرمز الجديد': 'New PIN', 'تأكيد الرمز الجديد': 'Confirm new PIN', 'تغيير الرمز السري': 'Change PIN',
+    'مصروف جديد': 'New expense', 'فاتورة مشتريات': 'Purchase invoice', 'مصروفات الفرع': 'Branch expenses', 'تصوير بالكاميرا': 'Take photo', 'من الجهاز': 'From device',
+    'صورة أو PDF': 'Image or PDF', 'تصوير من جديد': 'Retake photo', 'اختيار ملف آخر': 'Choose another file', 'بيانات الفاتورة': 'Invoice details', 'حتى تاريخ': 'Up to date',
+    'تاريخ الفاتورة': 'Invoice date', 'رقم الفاتورة': 'Invoice number', 'اسم الشركة / المورد': 'Company / supplier', 'الرقم الضريبي': 'VAT number',
+    'المبلغ قبل الضريبة': 'Amount before VAT', 'قيمة الضريبة': 'VAT amount', 'احسب الضريبة 15% تلقائياً': 'Calculate 15% VAT automatically', 'الإجمالي بعد الضريبة': 'Total incl. VAT',
+    'البند': 'Category', 'البيان': 'Description', 'اقتراحات من أصناف الفاتورة وبيانات سابقة — اضغط لاستخدامها': 'Suggestions from invoice items and past entries — tap to use',
+    'الفرع': 'Branch', 'قيمة المصروف': 'Expense amount', 'الرصيد بعد الخصم': 'Balance after deduction', 'قيمة الفاتورة أكبر من الرصيد المتاح': 'Invoice amount exceeds the available balance',
+    'حفظ وخصم من الرصيد': 'Save & deduct from balance', 'حذف هذا المصروف': 'Delete this expense', 'إعداد: محمود خضر': 'Prepared by: Mahmoud Khedr',
+    'القائمة الرئيسية': 'Main menu', 'إغلاق القائمة': 'Close menu', 'رجوع': 'Back', 'اكتب جزء من اسمك…': 'Type part of your name…', 'القائمة': 'Menu', 'تحديث': 'Refresh',
+    'مثال: مصروفات الفروع للأسبوع القادم': 'e.g. branch expenses for next week', 'ابحث باسم المشرف…': 'Search by supervisor name…', 'بيان، مورد، فرع، رقم…': 'Description, supplier, branch, number…',
+    'مثال: شراء ثلاجة لفرع جزلا': 'e.g. buy a fridge for a branch', 'اشرح الطلب وسببه…': 'Explain the request and its reason…', 'بحث عن فرع…': 'Search branch…', 'بحث عن فرع': 'Search branch',
+    'نوع المصروف': 'Expense type', 'اختياري': 'Optional', 'اكتب بيان المصروف…': 'Describe the expense…', 'ابحث عن الفرع…': 'Search for the branch…', 'صورة الفاتورة': 'Invoice image', 'إغلاق': 'Close',
+    'وضع تجريبي': 'Demo mode', 'مستعاض': 'Reimbursed', 'معتمد': 'Approved', 'جديد': 'New', 'معتمد — لم يُرحَّل': 'Approved — not posted',
+    'تعذر تحميل مكتبة، تأكد من الإنترنت': 'Could not load a library, check your internet', 'يدوي': 'Manual', 'حدث خطأ': 'An error occurred',
+    'جارٍ إرفاق الفاتورة…': 'Attaching invoice…', 'تعذرت قراءة الصورة': 'Could not read the image', 'جارٍ قراءة بيانات الفاتورة… (قد تأخذ حتى 30 ثانية)': 'Reading invoice data… (may take up to 30 seconds)',
+    '↻ إعادة القراءة': '↻ Read again', 'الفرع المقروء «': 'The detected branch «', '» مش في فروعك — اختاره من القائمة': '» is not in your branches — pick it from the list',
+    'قراءة تلقائية': 'Auto-read', 'تمت قراءة التاريخ والفرع والمبلغ ✓ راجعها واحفظ': 'Date, branch and amount were read ✓ review and save',
+    'تمت قراءة جزء من البيانات — أكمل الباقي يدوياً': 'Part of the data was read — complete the rest manually', 'تمت قراءة الفاتورة ✓ راجع البيانات واكتب البيان': 'Invoice read ✓ review the data and add a description',
+    'تمت قراءة جزء من الفاتورة — أكمل الباقي يدوياً': 'Part of the invoice was read — complete the rest manually',
+    'القراءة التلقائية غير مفعّلة حالياً — تم إرفاق الصورة، أدخل البيانات يدوياً': 'Auto-read is currently off — image attached, enter the data manually',
+    'جارٍ الدخول': 'Signing in', 'رصيد الدفتر محدّث في': 'Ledger balance updated on', 'كل مصروفات الموظفين': 'All employees’ expenses', 'مصروفات الموظفين التابعين لي': 'Expenses of my team',
+    'طلب اعتماد (': 'Approval request (', 'بانتظار قرارك)': 'awaiting your decision)', 'الطلبات (': 'Requests (', 'تمت تصفيتها': 'Settled', 'لا توجد مصروفات هنا': 'No expenses here',
+    'هذا المصروف تم اعتماده ولا يمكن تعديله': 'This expense is approved and can’t be edited', 'تم التحديث': 'Updated', 'جارٍ تحميل المصروفات…': 'Loading expenses…',
+    'كل المصروفات': 'All expenses', 'مدير العمليات': 'Operations manager', 'المدير المباشر': 'Direct manager', 'كل الموظفين': 'All employees', 'الموظفين التابعين لك': 'Your team',
+    'مصروف': 'expense(s)', 'مشرف': 'Supervisor', 'الاسم': 'Name', 'الرصيد': 'Balance', 'مصروف — الإجمالي': 'expense(s) — total', 'التاريخ': 'Date', 'المبلغ': 'Amount', 'الفاتورة': 'Invoice',
+    'بيانات مصروفات الفرع': 'Branch expense details', 'إجمالي المصروفات': 'Total expenses', '— اختر الفرع —': '— Choose branch —', 'الحالي': 'Current', 'آخر فرع استخدمته': 'Last branch used',
+    'باقي الفروع': 'Other branches', 'الفروع': 'Branches', 'المورد': 'Supplier', 'قبل الضريبة': 'Before VAT', 'الضريبة': 'VAT',
+    'تصحيح بيانات الفاتورة / إضافة رقم الفاتورة': 'Correct invoice data / add invoice number', 'تعديل': 'Edit', 'تصحيح مصروف': 'Correct expense', 'حفظ التصحيح': 'Save correction',
+    'عدّل البيانات ثم احفظ — يمكنك إرفاق صورة جديدة': 'Edit the data then save — you can attach a new image', 'مصروفات فرع': 'Branch expenses', 'تصحيح': 'Correct',
+    'لا يوجد فرع بهذا الاسم': 'No branch with this name', 'جارٍ الحفظ…': 'Saving…', 'جارٍ الحفظ': 'Saving', 'تم الحفظ ✓': 'Saved ✓', 'لا يوجد': 'None',
+    'حذف المصروف': 'Delete expense', 'بمبلغ': 'of', 'جارٍ الحذف': 'Deleting', 'تم حذف المصروف ✓': 'Expense deleted ✓', 'سيرجع المبلغ لرصيد': 'The amount will return to the balance of', 'ر.س؟': 'SAR?',
+    'تنبيه: الرقم الضريبي غالباً 15 رقماً يبدأ وينتهي بـ 3': 'Note: a VAT number is usually 15 digits starting and ending with 3',
+    'الضريبة لا تساوي 15% من المبلغ (المتوقع': 'VAT is not 15% of the amount (expected', ') — راجع الأرقام': ') — check the numbers',
+    'تنبيه: قيمة الفاتورة أكبر من رصيدك — سيصبح رصيدك بالسالب بمبلغ': 'Note: the invoice exceeds your balance — your balance will go negative by',
+    'شراء': 'Purchase', 'فاتورة': 'invoice', 'اختر الفرع': 'Choose the branch', 'مصروفات الفرع لازم يكون معاها مرفق — صوّر الكشف أو الإيصالات': 'Branch expenses need an attachment — photograph the statement or receipts',
+    'المبلغ لازم يكون أرقام بس': 'Amount must be numbers only', 'الرقم الضريبي لازم يكون 15 رقم ويبدأ وينتهي بـ 3': 'VAT number must be 15 digits starting and ending with 3',
+    'المبلغ:': 'Amount:', 'الفرع:': 'Branch:', 'البند:': 'Category:', 'البيان:': 'Description:', 'المورد:': 'Supplier:', 'راجع قبل الحفظ:': 'Review before saving:',
+    'تقدر تعدّل أو تحذف المصروف بعد الحفظ طالما ما اتصفّاش.': 'You can edit or delete the expense after saving as long as it isn’t settled.',
+    'تم حفظ التصحيح': 'Correction saved', 'تم حفظ التصحيح وتحديث الرصيد': 'Correction saved and balance updated', 'تم التسجيل ✓ الرصيد الجديد': 'Saved ✓ new balance',
+    'مدير عمليات': 'Operations manager', 'مدير منطقة': 'Area manager', 'فني': 'Technician', 'سائق': 'Driver', 'موظف إدارة': 'Office staff', 'غير محدد': 'Not set',
+    'الوظيفة': 'Job', 'القسم': 'Department', 'سقف العهدة': 'Custody cap', 'إجمالي': 'Total',
+    'جارٍ تحميل الأسماء…': 'Loading names…', 'اكتب 3 حروف على الأقل من اسمك': 'Type at least 3 letters of your name', 'لا توجد أسماء مطابقة — راجع الإدارة': 'No matching names — contact management',
+    'اختر اسمك من القائمة': 'Choose your name from the list', 'الرمز السري وتأكيده غير متطابقين': 'PIN and confirmation don’t match', 'جارٍ الإرسال': 'Sending',
+    'الجوال': 'Mobile', 'موافقة': 'Approve', 'رفض': 'Reject', 'تم الصرف': 'Paid', 'مرفوض': 'Rejected', 'تحت المراجعة': 'Under review', ': مصروفات لم تُرحَّل': ': expenses not posted',
+    'من سقف': 'of cap', 'ر.س (': 'SAR (', 'رصيدك الحالي': 'Your current balance', 'لا توجد طلبات': 'No requests', 'تم إرسال الطلب': 'Request sent', 'بدون فرع': 'No branch',
+    'إجمالي مصروفات الشهر': 'Total expenses this month', 'عدد المصروفات': 'Number of expenses', 'منها فواتير / مصروفات فروع': 'Invoices / branch expenses',
+    'معتمد / مُرحّل': 'Approved / posted', 'حسب الفرع': 'By branch', 'لا توجد مصروفات في هذا الشهر': 'No expenses this month',
+    'الرمز الجديد وتأكيده غير متطابقين': 'New PIN and confirmation don’t match', 'تم تغيير الرمز السري ✓': 'PIN changed ✓', 'الرصيد:': 'Balance:',
+    '# فرع مختارين عند زملائك ومش ظاهرين هنا': '# branches picked by colleagues are hidden here', 'لا توجد فروع — اطلب من الإدارة إضافتها': 'No branches — ask management to add them',
+    'تم حفظ': 'Saved', 'فرع ✓': 'branch(es) ✓', 'تم حفظ رقم الجوال ✓': 'Mobile number saved ✓', 'الطلب': 'Request', 'تم ✓': 'Done ✓',
+    'لا توجد طلبات تعزيز': 'No top-up requests', 'من': 'From', 'إلى': 'To', 'لا': 'No', 'نعم': 'Yes',
+    'خامات': 'Raw materials', 'نظافة': 'Cleaning', 'صيانة فرع': 'Branch maintenance', 'بنزين': 'Fuel', 'صيانة سيارة': 'Car maintenance', 'غسيل': 'Car wash',
+    'قطع غيار': 'Spare parts', 'أدوات': 'Tools', 'ضيافة': 'Hospitality', 'نقل': 'Transport', 'مستلزمات مكتبية': 'Office supplies',
+    'المحاسبة': 'Accounting', 'المشتريات': 'Purchasing', 'الموارد البشرية': 'Human resources', 'تقنية المعلومات': 'IT',
+    'سجّل الدخول أولاً': 'Please sign in first', 'تاريخ الفاتورة غير صحيح': 'Invalid invoice date', 'اكتب اسم المورد': 'Enter the supplier name', 'المبلغ غير صحيح': 'Invalid amount',
+    'اكتب البيان': 'Enter a description', 'هذه الفاتورة مسجلة من قبل برقم': 'This invoice is already recorded as', 'باسم': 'by', 'بانتظار الموافقة': 'Awaiting approval',
+    'حسابك بانتظار موافقة الإدارة': 'Your account is awaiting management approval', 'اسم المستخدم أو الرمز غير صحيح': 'Wrong username or PIN', 'تحت الطلب': 'Pending',
+    'المصروف غير موجود': 'Expense not found', 'لا يمكن تعديل مصروف تم اعتماده': 'An approved expense can’t be edited', 'لا يمكنك حذف مصروف موظف آخر': 'You can’t delete another employee’s expense',
+    'لا يمكن حذف مصروف تم اعتماده': 'An approved expense can’t be deleted', 'عندك طلب لسه تحت المراجعة': 'You already have a request under review', 'الرمز الحالي غير صحيح': 'Current PIN is wrong',
+    'الاسم غير موجود': 'Name not found', 'اسم المستخدم مستخدم من قبل': 'Username already taken', 'ليس لديك صلاحية عرض مصروفات الفريق': 'You don’t have permission to view team expenses',
+    'الاعتماد لمدير العمليات فقط': 'Only the operations manager can approve', 'تم اتخاذ قرار من قبل': 'A decision was already made', 'اكتب سبب الرفض': 'Enter the rejection reason',
+    '— اختر البند —': '— Choose category —', 'اكتب توصيتك… (إجبارية عند الرفض)': 'Your recommendation… (required when rejecting)', 'اكتب سبب الرفض في خانة التوصية': 'Write the rejection reason in the recommendation box',
+    'طلبك': 'Your request', 'تم': 'Done', 'جارٍ التحميل…': 'Loading…', 'جارٍ التحميل': 'Loading', 'لا توجد طلبات بانتظار قرارك ✓': 'No requests awaiting your decision ✓',
+    'إرسال تنبيه واتساب لـ': 'Send WhatsApp alert to', 'كل الطلبات': 'All requests', 'معتمدة': 'Approved', 'مرفوضة': 'Rejected', 'لمدير العمليات': 'to the operations manager',
+    'حذف': 'Delete', 'تم حفظ البريد ✓': 'Email saved ✓', 'انتهت الجلسة، سجّل الدخول من جديد': 'Session expired, please sign in again', 'ليس لديك صلاحية': 'You don’t have permission',
+    'تعذر الاتصال بالخادم': 'Could not reach the server', 'اللغة': 'Language', 'العربية': 'العربية',
+    'وضع تجريبي — البيانات محفوظة على هذا الجهاز فقط': 'Demo mode — data is saved on this device only', 'جرّب': 'try', 'أو': 'or',
+    'رصيدك منخفض': 'Your balance is low', 'رصيدك بالسالب بمبلغ': 'Your balance is negative by', 'تقدر تطلب تعزيز للعهدة': 'you can request a custody top-up',
+    'طلب التعزيز': 'Top-up request', 'قربت من سقف العهدة': 'Close to the custody cap', 'تخطيت سقف العهدة': 'Custody cap exceeded', 'مصروفات لم تُرحَّل': 'expenses not posted',
+    'لم يتم ربط مشرفين بك بعد — راجع الإدارة': 'No supervisors are linked to you yet — contact management', 'التوصية / الملاحظات': 'Recommendation / notes',
+    'توصية مدير العمليات': 'Operations manager’s recommendation', 'عرض المرفق': 'View attachment', 'بدون ضريبة': 'No VAT', 'عهدتك': 'Your custody', 'الموضوع': 'Subject',
+    'المرفق': 'Attachment', 'ملاحظة': 'Note', 'تم رفضه': 'Rejected', 'ووصله إيميل': 'and was emailed', 'وصل إيميل للموظف': 'Email sent to the employee',
+    'صورة محفوظة على الجهاز': 'image saved on device', 'الوضع التجريبي: الصور غير محفوظة': 'Demo mode: images are not saved', 'الوضع التجريبي: المرفقات غير محفوظة': 'Demo mode: attachments are not saved',
+    'من السقف': 'of the cap', 'بدون سقف': 'No cap', 'فرع': 'Branch', 'ترحيل': 'Post', 'المرفقات': 'Attachments'
+  };
+  const NUM = /[0-9٠-٩][0-9٠-٩,.٫٬]*/g;
+  const DN = {}; Object.keys(D).forEach(k => { if (k.includes('#')) DN[k] = D[k]; });
+  const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const FR = Object.keys(D).filter(k => !k.includes('#') && k.length >= 2 && k !== 'العربية').sort((a, b) => b.length - a.length)
+    .map(k => [new RegExp('(^|[^\\u0600-\\u06FF])' + esc(k) + '(?![\\u0600-\\u06FF])', 'g'), D[k]]);
+  const AR = /[؀-ۿ]/;
+  function tr(s) {
+    if (!s || !AR.test(s)) return s;
+    const m = s.match(/^(\s*)([\s\S]*?)(\s*)$/); const t = m[2];
+    if (D[t] !== undefined) return m[1] + D[t] + m[3];
+    const nums = t.match(NUM) || []; const pat = t.replace(NUM, '#');
+    if (nums.length && DN[pat] !== undefined) { let i = 0; return m[1] + DN[pat].replace(/#/g, () => nums[i++]) + m[3]; }
+    let out = t; for (const [re, v] of FR) { if (!AR.test(out)) break; re.lastIndex = 0; out = out.replace(re, (m0, p) => p + v); }
+    return m[1] + out + m[3];
+  }
+  window.trLang = tr;
+  let LANG = 'ar'; try { LANG = localStorage.getItem('ohda_lang') || 'ar'; } catch (e) {}
+  const ORIG = new WeakMap(), SET = new WeakMap(), ATTR = ['placeholder', 'aria-label', 'title', 'alt'];
+  const skip = el => !el || !!el.closest('script,style,#v-admin,#printArea,[data-noi18n],textarea,input');
+  function doText(n) {
+    if (skip(n.parentElement)) return;
+    const cur = n.nodeValue;
+    if (SET.get(n) !== cur) ORIG.set(n, cur);
+    const o = ORIG.get(n); const v = LANG === 'en' ? tr(o) : o;
+    if (v !== cur) { SET.set(n, v); n.nodeValue = v; } else SET.set(n, cur);
+  }
+  function doAttrs(el) {
+    if (skip(el) && !(el.matches && el.matches('input,textarea') && !el.closest('#v-admin,#printArea'))) return;
+    ATTR.forEach(a => {
+      if (!el.hasAttribute(a)) return;
+      const key = 'i18n' + a.replace('-', ''); const cur = el.getAttribute(a);
+      if (el.dataset[key + 'Set'] !== cur) el.dataset[key] = cur;
+      const v = LANG === 'en' ? tr(el.dataset[key]) : el.dataset[key];
+      el.dataset[key + 'Set'] = v; if (v !== cur) el.setAttribute(a, v);
+    });
+  }
+  function walk(root) {
+    if (root.nodeType === 3) return doText(root);
+    if (root.nodeType !== 1) return;
+    doAttrs(root);
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    let n; while ((n = w.nextNode())) n.nodeType === 3 ? doText(n) : doAttrs(n);
+  }
+  let busy = false;
+  const mo = new MutationObserver(ms => {
+    if (busy) return; busy = true;
+    try { ms.forEach(m => { if (m.type === 'characterData') doText(m.target); else if (m.type === 'attributes') doAttrs(m.target); else m.addedNodes.forEach(walk); }); }
+    finally { busy = false; }
+  });
+  const oc = window.confirm, op = window.prompt, oa = window.alert;
+  window.confirm = (s) => oc.call(window, LANG === 'en' ? String(s).split('\n').map(tr).join('\n') : s);
+  window.prompt = (s, d) => op.call(window, LANG === 'en' ? tr(String(s)) : s, d);
+  window.alert = (s) => oa.call(window, LANG === 'en' ? tr(String(s)) : s);
+  function apply() {
+    const h = document.documentElement; h.lang = LANG; h.dir = LANG === 'en' ? 'ltr' : 'rtl';
+    document.body.classList.toggle('en', LANG === 'en');
+    busy = true; try { walk(document.body); } finally { busy = false; }
+    document.querySelectorAll('[data-lang]').forEach(b => { const on = b.dataset.lang === LANG; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    document.querySelectorAll('.langbtn').forEach(b => { b.textContent = LANG === 'en' ? 'العربية' : 'English'; b.setAttribute('aria-label', LANG === 'en' ? 'التحويل للعربية' : 'Switch to English'); });
+  }
+  window.setLang = function (l) { LANG = l === 'en' ? 'en' : 'ar'; try { localStorage.setItem('ohda_lang', LANG); } catch (e) {} apply(); };
+  function ui() {
+    const glob = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>';
+    const lg = document.getElementById('v-login');
+    if (lg && !lg.querySelector('.langbtn')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'langbtn langfloat'; b.setAttribute('data-noi18n', ''); b.addEventListener('click', () => setLang(LANG === 'en' ? 'ar' : 'en')); lg.prepend(b); }
+    const set = document.querySelector('#drawer [data-go="settings"]');
+    if (set && !document.getElementById('drLang')) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'dr-item'; b.id = 'drLang';
+      b.innerHTML = glob + '<span style="flex:1">اللغة</span><span class="langbtn" data-noi18n style="font-weight:700;color:var(--g)"></span>';
+      b.addEventListener('click', () => setLang(LANG === 'en' ? 'ar' : 'en')); set.after(b);
+    }
+    const mode = document.getElementById('modeTabs');
+    if (mode && !document.getElementById('langCard')) {
+      const c = document.createElement('div'); c.className = 'card'; c.id = 'langCard';
+      c.innerHTML = '<h2>اللغة</h2><div class="tabs" role="radiogroup" aria-label="اللغة" style="margin:0"><button type="button" data-lang="ar" role="radio" data-noi18n>العربية</button><button type="button" data-lang="en" role="radio" data-noi18n>English</button></div>';
+      c.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
+      mode.closest('.card').after(c);
+    }
+  }
+  const st = document.createElement('style');
+  st.textContent = '.langfloat{position:absolute;top:14px;inset-inline-end:14px;min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid var(--line2);background:var(--card);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}#v-login{position:relative}'
+    + 'html[dir=ltr] body{text-align:left}html[dir=ltr] :is(.slist button,.addbtn,.row,.chip,.tbl th,.tbl td,.dr-item,input[dir=ltr],input,textarea,.jobcard){text-align:left}html[dir=ltr] svg:has(path[d="M9 6l6 6-6 6"]){transform:scaleX(-1)}';
+  document.head.appendChild(st);
+  ui(); apply();
+  mo.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTR });
+})();
+</script>
 </body>
 </html>
