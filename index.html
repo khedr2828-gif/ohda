@@ -2104,7 +2104,8 @@ function sysBranch(name) {
   const n = String(name || '').trim(); if (!n || n === ALL_BR) return n;
   for (const l of String(accCfg().brSys || '').split(/\n/)) { const p = l.split('='); if (p.length > 1 && p[0].trim() === n) return p.slice(1).join('=').trim(); }
   const list = brSysList();
-  return list.find(x => brKey(x) === brKey(n)) || list.find(x => brKey2(x) === brKey2(n)) || n;
+  const k2 = brKey2(n), pre = list.filter(x => k2.length > 2 && (brKey2(x).startsWith(k2) || k2.startsWith(brKey2(x))));
+  return list.find(x => brKey(x) === brKey(n)) || list.find(x => brKey2(x) === k2) || (pre.length === 1 ? pre[0] : n);
 }
 async function settleXlsxBuild(sel, name, user, fileName) {
   await loadScript(EXCELJS_URL);
