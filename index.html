@@ -679,6 +679,20 @@ body.dark .balance{background:#0B5A41}
         <div class="chips" id="cfgCats"></div>
         <div style="display:flex;gap:8px;margin-top:10px"><input id="cfgNewCat" placeholder="بند جديد" aria-label="بند جديد"><button class="btn" type="button" id="cfgAddCat" style="width:auto;padding:0 18px;min-height:48px">إضافة</button></div>
       </div>
+      <div class="card" id="accCard">
+        <h2>الحسابات المحاسبية</h2>
+        <p class="sub" style="margin:-4px 0 10px">بتتحط لوحدها في ورقة «القيد» في ملف الإكسل — وتقدر تغيّر حساب أي فاتورة من شاشة تفريغ العهدة</p>
+        <label class="f" style="margin-top:0">شجرة الحسابات</label>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="sub" id="coaInfo"></span>
+          <label class="btn sec" style="width:auto;padding:0 16px;min-height:44px;display:inline-flex;align-items:center;cursor:pointer">رفع ملف Accs (JSON)<input type="file" id="coaFile" accept=".json,application/json" class="hidden"></label></div>
+        <label class="f">حساب كل بند</label>
+        <div id="cfgCatAcc"></div>
+        <button class="btn sec" type="button" id="cfgSaveCatAcc" style="margin-top:8px">حفظ حسابات البنود</button>
+        <label class="f">حسابات مصروفات الفروع بالمناطق</label>
+        <div id="cfgRegAcc"></div>
+        <div style="display:flex;gap:8px;margin-top:8px"><input id="cfgNewReg" placeholder="منطقة جديدة" aria-label="منطقة جديدة"><button class="btn sec" type="button" id="cfgAddReg" style="width:auto;padding:0 18px;min-height:48px">إضافة</button></div>
+        <button class="btn sec" type="button" id="cfgSaveRegAcc" style="margin-top:8px">حفظ حسابات المناطق</button>
+      </div>
       <div class="card">
         <h2>سقف العهدة الافتراضي</h2>
         <p class="sub" style="margin:-4px 0 10px">يُطبَّق على أي موظف ما اتحددش له سقف خاص في تبويب الموظفين. اتركه فاضي = بدون سقف</p>
@@ -1083,7 +1097,8 @@ function renderBrOpts(sel) {
   mine = mine.filter(b => !top.includes(b)); rest = rest.filter(b => !top.includes(b));
   const extra = a.cur && !a.mine.includes(a.cur) && !a.rest.includes(a.cur) ? [a.cur] : [];
   const grp = (l, label) => l.length ? `<optgroup label="${label}">${l.map(b => `<option>${esc(b)}</option>`).join('')}</optgroup>` : '';
-  $('fBranch').innerHTML = '<option value="">— اختر الفرع —</option>' + grp(extra, 'الحالي') + grp(top, 'آخر فرع استخدمته') + grp(mine, 'فروعي') + grp(rest, mine.length || top.length ? 'باقي الفروع' : 'الفروع');
+  const all = !q || normAr(ALL_BR).includes(q) ? `<option value="${ALL_BR}">${ALL_BR} (مصروف موزّع على أكتر من فرع)</option>` : '';
+  $('fBranch').innerHTML = '<option value="">— اختر الفرع —</option>' + all + grp(extra.filter(b => b !== ALL_BR), 'الحالي') + grp(top, 'آخر فرع استخدمته') + grp(mine, 'فروعي') + grp(rest, mine.length || top.length ? 'باقي الفروع' : 'الفروع');
   const v = sel !== undefined ? sel : $('fBranch').dataset.v;
   if (v && [...$('fBranch').options].some(o => o.value === v)) $('fBranch').value = v;
   else if (q) { const first = [...$('fBranch').options].find(o => o.value); if (first) $('fBranch').value = first.value; }
@@ -1331,9 +1346,21 @@ async function loadAdmin() {
   renderAdminReq();
   renderCfg();
   $('lastSync').textContent = d.ledger ? 'الأرصدة تُقرأ مباشرة من دفتر العهد على جوجل' + (d.lastSync ? ' · آخر استيراد: ' + d.lastSync : '') : (d.lastSync ? 'آخر تحديث: ' + d.lastSync : 'لم يتم التحديث من الإكسل بعد');
-  $('reimbTbl').innerHTML = '<tr><th>الرقم</th><th>التاريخ</th><th>المشرف</th><th>العدد</th><th>الإجمالي</th><th>الترحيل</th></tr>' +
+  $('reimbTbl').innerHTML = '<tr><th>الرقم</th><th>التاريخ</th><th>المشرف</th><th>العدد</th><th>الإجمالي</th><th>الترحيل</th><th>العهدة</th></tr>' +
     (d.reimbursements.map(r => `<tr><td>${esc(r.no)}</td><td dir="ltr">${esc(fmtD(r.date))}</td><td>${esc(supName(r.supervisor))}</td><td>${r.count}</td><td>${fmt(r.total)}</td>
-      <td>${r.postedAt ? '<span class="tag done">مُرحّل ' + esc(fmtD(r.postedAt)) + '</span>' : !can('post') ? '<span class="sub">لم يُرحَّل</span>' : `<button type="button" class="mini" data-post="${esc(r.no)}" style="background:var(--g);color:#fff;border-color:var(--g)">ترحيل</button>`}</td></tr>`).join('') || '<tr><td colspan="6" class="sub">لا توجد استعاضات بعد</td></tr>');
+      <td>${r.postedAt ? '<span class="tag done">مُرحّل ' + esc(fmtD(r.postedAt)) + '</span>' : !can('post') ? '<span class="sub">لم يُرحَّل</span>' : `<button type="button" class="mini" data-post="${esc(r.no)}" style="background:var(--g);color:#fff;border-color:var(--g)">ترحيل</button>`}</td>
+      <td><button type="button" class="mini" data-rxls="${esc(r.no)}" data-sup="${esc(r.supervisor)}" aria-label="تنزيل عهدة ${esc(r.no)} Excel">⬇ Excel</button></td></tr>`).join('') || '<tr><td colspan="7" class="sub">لا توجد استعاضات بعد</td></tr>');
+  $('reimbTbl').querySelectorAll('[data-rxls]').forEach(b => b.addEventListener('click', async () => {
+    busy(b, true, '…');
+    try {
+      const d = await api('exportData', { reimbNo: b.dataset.rxls });
+      const rows = d.rows.map(x => Object.assign({}, x, { net: num(x.net), tax: num(x.tax), total: num(x.total) }));
+      if (!rows.length) throw new Error('مفيش فواتير في الاستعاضة دي');
+      const nm = b.dataset.sup && b.dataset.sup !== 'الكل' ? b.dataset.sup : rows[0].empName;
+      await settleXlsxBuild(rows, nm, rows[0].username, `تفريغ عهدة - ${supName(nm)} - ${b.dataset.rxls}.xlsx`);
+    } catch (e) { toast(e.message || 'تعذر إنشاء ملف Excel'); }
+    busy(b, false);
+  }));
   $('reimbTbl').querySelectorAll('[data-post]').forEach(b => b.addEventListener('click', async () => {
     if (!confirm(`ترحيل الاستعاضة ${b.dataset.post} لورقة «الترحيل»؟ بعدها تخرج فواتيرها من حساب رصيد المشرف ولا يمكن تعديلها.`)) return;
     try { const r = await api('markPosted', { no: b.dataset.post }); toast(`تم ترحيل ${r.count} مصروف لورقة «الترحيل» ✓`); await loadAdmin(); S.allExp = null; }
@@ -1838,6 +1865,36 @@ const EXCELJS_URL = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min
 const ROWS_PER_PAGE = 15;
 const fmtD = (d) => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : (d || ''); };
 const supName = (n) => String(n || '').replace(/^\s*عهد[ةه]?\s+/, '').trim();
+/* ===================== الحسابات المحاسبية (شجرة Accs) ===================== */
+const ALL_BR = 'كل الفروع';
+const DEFAULT_COA = [["3102001","مواد اولية"],["3102002","مواد مساعدة"],["3104","بوفيه"],["3106","مياه"],["3107","نظافة"],["3108","زيوت وقطع غيار"],["3109","محروقات"],["3113","قرطاسية ومطبوعات"],["3114","سفر وانتقالات"],["3116","رسوم حكوميه واشتراكات"],["3118","شحن وتفريغ"],["3126","صيانة واصلاح"],["3127","عدد وادوات مستهلكة"],["120601","ضريبة القيمة المضافة علي المدخلات"],["121178","عهدة مصروفات فروع القصيم"],["121179","عهدة فروع الرياض"]];
+const DEF_CAT_ACC = { 'خامات': '3102001', 'نظافة': '3107', 'صيانة فرع': '3126', 'مستلزمات تشغيل': '3127', 'نقل': '3114', 'بنزين': '3109', 'صيانة سيارة': '3126', 'غسيل': '3126',
+  'رسوم طرق ومواقف': '3116', 'قطع غيار': '3108', 'أدوات': '3127', 'مواد صيانة': '3126', 'ضيافة': '3104', 'مستلزمات': '3127', 'مستلزمات مكتبية': '3113', 'بريد وشحن': '3118' };
+const DEF_REG_ACC = { 'القصيم': '121178', 'الرياض': '121179' };
+const accCfg = () => (S.adm && S.adm.cfg) || {};
+const coaList = () => { const c = accCfg().coa; return c && c.length ? c : DEFAULT_COA; };
+const accName = (n) => { const a = coaList().find(x => x[0] === String(n || '').trim()); return a ? a[1] : ''; };
+const accLabel = (n) => { n = String(n || '').trim(); const nm = accName(n); return n ? (nm ? nm + ' - ' + n : n) : ''; };
+const catAccMap = () => Object.assign({}, DEF_CAT_ACC, accCfg().catAcc || {});
+const regAccMap = () => Object.assign({}, DEF_REG_ACC, accCfg().regAcc || {});
+function empOf(user) { return ((S.adm && S.adm.employees) || []).find(e => e.username === user) || {}; }
+function regionOf(x) {
+  const b = ((S.adm && S.adm.brMap) || []).find(m => m.name === x.branch || m.name === 'فرع ' + x.branch || 'فرع ' + m.name === x.branch);
+  return (b && b.region) || empOf(x.username).branch || '';
+}
+function accFor(x) {
+  if (x.acc) return x.acc;
+  if (x.kind === 'مصروفات فرع') return regAccMap()[regionOf(x)] || '';
+  return (accCfg().vAcc || {})[String(x.vendor || '').trim()] || catAccMap()[x.cat] || '';
+}
+function ensureCoaDl() {
+  let dl = document.getElementById('coaList');
+  const list = coaList();
+  if (dl && dl.dataset.n === String(list.length)) return;
+  if (!dl) { dl = document.createElement('datalist'); dl.id = 'coaList'; document.body.appendChild(dl); }
+  dl.dataset.n = list.length;
+  dl.innerHTML = list.map(a => `<option value="${esc(a[0])}">${esc(a[1])}</option>`).join('');
+}
 
 $('pBtn').addEventListener('click', async () => {
   const b = $('pBtn'); const user = $('pUser').value;
@@ -1887,11 +1944,12 @@ function renderSettleList() {
   $('pResult').innerHTML = `
     <div class="note ok">${esc(supName(st.name))}: ${sel.length} من ${st.rows.length} فاتورة محددة</div>
     <div class="scroll" style="margin-top:10px"><table class="tbl">
-      <tr><th></th><th>التاريخ</th><th>رقم الفاتورة</th><th>البيان / المورد</th><th>قبل الضريبة</th><th>الضريبة</th><th>الإجمالي</th><th>الحالة</th></tr>
+      <tr><th></th><th>التاريخ</th><th>رقم الفاتورة</th><th>البيان / المورد</th><th>الحساب</th><th>قبل الضريبة</th><th>الضريبة</th><th>الإجمالي</th><th>الحالة</th></tr>
       ${st.rows.map((r, i) => `<tr><td><input type="checkbox" data-i="${i}" ${st.off[i] ? '' : 'checked'} style="width:20px;height:20px" aria-label="تضمين"></td>
         <td style="white-space:nowrap">${esc(fmtD(r.invDate))}</td><td>${esc(r.invNo || '')}</td><td>${esc(r.desc)}<div class="sub">${esc(r.vendor)}</div></td>
+        <td style="min-width:150px"><input list="coaList" data-acc="${i}" value="${esc(accFor(r))}" dir="ltr" inputmode="numeric" placeholder="رقم الحساب" aria-label="حساب الفاتورة ${esc(r.invNo || r.id)}" style="min-height:40px;padding:6px 8px;font-size:14px"><div class="sub" data-accn="${i}">${esc(accName(accFor(r)))}</div></td>
         <td>${fmt(r.net)}</td><td>${fmt(r.tax)}</td><td><b>${fmt(r.total)}</b></td><td>${esc(stLabel(r))}</td></tr>`).join('')}
-      <tr style="background:#E8EEF4;font-weight:700"><td></td><td colspan="3">الإجمالي (${sel.length} فاتورة)</td>
+      <tr style="background:#E8EEF4;font-weight:700"><td></td><td colspan="4">الإجمالي (${sel.length} فاتورة)</td>
         <td>${fmt(sum('net'))}</td><td>${fmt(sum('tax'))}</td><td>${fmt(total)}</td><td></td></tr>
     </table></div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding:12px 14px;border-radius:12px;background:#E8EEF4;font-weight:700"><span>إجمالي الفواتير المحددة (${sel.length})</span><span style="font-size:20px">${fmt(total)} ر.س</span></div>
@@ -1902,6 +1960,17 @@ function renderSettleList() {
       <button class="btn sec" id="pXls" type="button">تنزيل Excel</button>
     </div>`;
   $('pResult').querySelectorAll('input[data-i]').forEach(c => c.addEventListener('change', () => { st.off[c.dataset.i] = !c.checked; renderSettleList(); }));
+  ensureCoaDl();
+  $('pResult').querySelectorAll('input[data-acc]').forEach(inp => inp.addEventListener('change', async () => {
+    const x = st.rows[inp.dataset.acc]; const acc = inp.value.trim();
+    const nm = $('pResult').querySelector(`[data-accn="${inp.dataset.acc}"]`);
+    if (acc && !accName(acc) && !confirm(`الحساب ${acc} مش موجود في شجرة الحسابات. أحفظه برضه؟`)) { inp.value = accFor(x); return; }
+    try {
+      const r = await api('setExpAcc', { ids: [x.id], acc });
+      x.acc = acc; if (S.adm && S.adm.cfg && r.vAcc) S.adm.cfg.vAcc = r.vAcc;
+      if (nm) nm.textContent = accName(acc); toast('تم حفظ الحساب ✓');
+    } catch (e) { toast(e.message); inp.value = accFor(x); }
+  }));
   $('pPrint').addEventListener('click', () => { buildSettlePages(); setTimeout(() => window.print(), 300); });
   $('pPdf').addEventListener('click', settlePdf);
   $('pXls').addEventListener('click', settleXlsx);
@@ -1983,71 +2052,93 @@ async function settlePdf() {
 
 async function settleXlsx() {
   const b = $('pXls'); busy(b, true, 'جارٍ التجهيز');
-  try { await settleXlsxBuild(); } catch (e) { toast(e.message || 'تعذر إنشاء ملف Excel'); }
+  try { await settleXlsxBuild(settleSelected(), S.settle.name, S.settle.user, settleFileName('xlsx')); } catch (e) { toast(e.message || 'تعذر إنشاء ملف Excel'); }
   busy(b, false);
 }
-async function settleXlsxBuild() {
+async function settleXlsxBuild(sel, name, user, fileName) {
   await loadScript(EXCELJS_URL);
-  const st = S.settle;
-  const sel = settleSelected();
   const isBr = x => x.kind === 'مصروفات فرع';
   const byDate = (p, q) => String(p.invDate).localeCompare(String(q.invDate));
   const rows = sel.filter(isBr).sort(byDate).concat(sel.filter(x => !isBr(x)).sort(byDate));
-  const emp = ((S.adm && S.adm.employees) || []).find(e => e.username === st.user) || {};
-  const nm = supName(st.name);
+  const emp = empOf(user || (rows[0] && rows[0].username));
+  const nm = supName(name || emp.name);
+  const custAcc = emp.id ? (accName(emp.id) || 'عهدة ' + nm) + ' - ' + emp.id : 'عهدة ' + nm;
   const dmy = d => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${+m[3]}-${+m[2]}-${m[1]}` : String(d || ''); };
+  const brTxt = b => b === ALL_BR ? 'لكل الفروع' : 'لفرع ' + b;
+  const descOf = x => isBr(x) ? `قيمة مصروفات ${brTxt(x.branch || '')} بتاريخ ${dmy(x.invDate)}`
+    : `قيمة شراء ${String(x.desc || '').trim()} ${brTxt(x.branch || '')} ${x.invNo || ''} من ${x.vendor || ''} بتاريخ ${dmy(x.invDate)}`.replace(/\s+/g, ' ');
   const wb = new window.ExcelJS.Workbook(); wb.creator = 'نظام العهد';
-  const ws = wb.addWorksheet('تفريغ عهدة', {
-    views: [{ rightToLeft: true, state: 'frozen', ySplit: 5 }],
-    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0,
-      margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } }
-  });
-  ws.columns = [{ width: 5 }, { width: 13 }, { width: 16 }, { width: 18 }, { width: 24 }, { width: 13 }, { width: 22 }, { width: 11 }, { width: 58 }, { width: 11 }];
   const font = { name: 'Arial', size: 11 };
   const thin = { style: 'thin', color: { argb: 'FFA6A6A6' } };
   const box = { top: thin, left: thin, bottom: thin, right: thin };
   const C = { horizontal: 'center', vertical: 'middle', wrapText: true };
+  const R = { horizontal: 'right', vertical: 'middle', wrapText: true };
   const fill = argb => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
-  const put = (r, c, v, f) => { const cell = ws.getCell(r, c); cell.value = v; cell.font = Object.assign({}, font, f || {}); return cell; };
-  // العنوان
-  ws.mergeCells(1, 1, 1, 10);
-  const t = put(1, 1, 'بيان تفصيلي بتفريغ عهدة - شركة ستار العربية', { bold: true, size: 14, color: { argb: 'FFFFFFFF' } });
-  t.alignment = C; t.fill = fill('FFC00000'); ws.getRow(1).height = 26;
-  put(2, 2, 'عهدة السيد:', { bold: true }); ws.mergeCells(2, 4, 2, 5); put(2, 4, nm, { bold: true });
-  put(2, 7, 'التاريخ').alignment = { horizontal: 'left' }; put(2, 8, today(), { bold: true });
-  put(3, 2, 'الحساب'); ws.mergeCells(3, 4, 3, 5); put(3, 4, 'عهدة ' + nm + (emp.id ? ' - ' + emp.id : ''), { bold: true });
-  // رأس الجدول
-  const H = ['م', 'التاريخ', 'رقم الفاتورة', 'الفرع', 'المورد', 'العملية', 'الصنف', 'المبلغ', 'البيان', 'الضريبة'];
-  H.forEach((h, i) => { const c = put(5, i + 1, h, { bold: true, color: { argb: 'FFFFFFFF' } }); c.alignment = C; c.border = box; c.fill = fill('FF1F4E78'); });
-  ws.getRow(5).height = 22;
-  let r = 6;
-  rows.forEach((x, i) => {
-    const br = isBr(x); const branch = x.branch || ''; const item = String(x.desc || '').trim();
-    const desc = br ? `قيمة مصروفات لفرع ${branch} بتاريخ ${dmy(x.invDate)}`
-      : `قيمة شراء ${item} لفرع ${branch} ${x.invNo || ''} من ${x.vendor || ''} بتاريخ ${dmy(x.invDate)}`.replace(/\s+/g, ' ');
-    const vals = [i + 1, String(x.invDate || '').slice(0, 10), br ? '' : String(x.invNo || ''), branch, br ? '' : (x.vendor || ''), br ? 'مصروفات' : '', br ? '' : item,
-      r2(num(x.total)), desc, num(x.tax) > 0 ? 'يوجد' : 'لايوجد'];
-    vals.forEach((v, j) => {
-      const c = put(r, j + 1, v); c.border = box; c.fill = fill(br ? 'FFDDD9C4' : 'FFFFF2CC');
-      c.alignment = j === 8 ? { horizontal: 'right', vertical: 'middle', wrapText: true } : C;
-      if (j === 7) c.numFmt = '#,##0.00';
+  const sheet = (title, widths, landscape) => {
+    const ws = wb.addWorksheet(title, { views: [{ rightToLeft: true, state: 'frozen', ySplit: 5 }],
+      pageSetup: { paperSize: 9, orientation: landscape ? 'landscape' : 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0,
+        margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } } });
+    ws.columns = widths.map(width => ({ width }));
+    const put = (r, c, v, f) => { const cell = ws.getCell(r, c); cell.value = v; cell.font = Object.assign({}, font, f || {}); return cell; };
+    const n = widths.length;
+    ws.mergeCells(1, 1, 1, n);
+    const t = put(1, 1, 'بيان تفصيلي بتفريغ عهدة - شركة ستار العربية', { bold: true, size: 14, color: { argb: 'FFFFFFFF' } });
+    t.alignment = C; t.fill = fill('FFC00000'); ws.getRow(1).height = 28;
+    return { ws, put };
+  };
+  // ===== الورقة 1: البيان التفصيلي =====
+  {
+    const { ws, put } = sheet('البيان التفصيلي', [5, 13, 16, 18, 24, 13, 22, 11, 58, 11], true);
+    put(2, 2, 'عهدة السيد:', { bold: true }); ws.mergeCells(2, 4, 2, 5); put(2, 4, nm, { bold: true });
+    put(2, 7, 'التاريخ').alignment = { horizontal: 'left' }; put(2, 8, today(), { bold: true });
+    put(3, 2, 'الحساب'); ws.mergeCells(3, 4, 3, 5); put(3, 4, custAcc, { bold: true });
+    ['م', 'التاريخ', 'رقم الفاتورة', 'الفرع', 'المورد', 'العملية', 'الصنف', 'المبلغ', 'البيان', 'الضريبة'].forEach((h, i) => {
+      const c = put(5, i + 1, h, { bold: true, color: { argb: 'FFFFFFFF' } }); c.alignment = C; c.border = box; c.fill = fill('FF1F4E78'); });
+    ws.getRow(5).height = 22;
+    let r = 6;
+    rows.forEach((x, i) => {
+      const br = isBr(x);
+      const vals = [i + 1, String(x.invDate || '').slice(0, 10), br ? '' : String(x.invNo || ''), x.branch || '', br ? '' : (x.vendor || ''), br ? 'مصروفات' : '',
+        br ? '' : String(x.desc || '').trim(), r2(num(x.total)), descOf(x), num(x.tax) > 0 ? 'يوجد' : 'لايوجد'];
+      vals.forEach((v, j) => { const c = put(r, j + 1, v); c.border = box; c.fill = fill(br ? 'FFDDD9C4' : 'FFFFF2CC'); c.alignment = j === 8 ? R : C; if (j === 7) c.numFmt = '#,##0.00'; });
+      ws.getRow(r).height = br ? 20 : 34; r++;
     });
-    ws.getRow(r).height = br ? 20 : 34; r++;
-  });
-  // صفوف فاضية + الإجمالي
-  for (let k = 0; k < 3; k++, r++) for (let c = 1; c <= 10; c++) { const cell = ws.getCell(r, c); cell.border = box; cell.fill = fill('FFFFF2CC'); }
-  ws.mergeCells(r, 1, r, 7);
-  put(r, 1, 'الإجمالي', { bold: true }).alignment = C;
-  const tv = put(r, 8, rows.length ? { formula: `SUM(H6:H${r - 1})`, result: r2(rows.reduce((a, x) => a + num(x.total), 0)) } : 0, { bold: true });
-  tv.numFmt = '#,##0.00'; tv.alignment = C;
-  for (let c = 1; c <= 10; c++) { const cell = ws.getCell(r, c); cell.border = box; cell.fill = fill('FFD9D9D9'); }
-  ws.getRow(r).height = 24;
-  ws.pageSetup.printArea = `A1:J${r}`;
-  ws.pageSetup.printTitlesRow = '5:5';
+    for (let k = 0; k < 3; k++, r++) for (let c = 1; c <= 10; c++) { const cell = ws.getCell(r, c); cell.border = box; cell.fill = fill('FFFFF2CC'); }
+    ws.mergeCells(r, 1, r, 7);
+    put(r, 1, 'الإجمالي', { bold: true }).alignment = C;
+    const tv = put(r, 8, rows.length ? { formula: `SUM(H6:H${r - 1})`, result: r2(rows.reduce((a, x) => a + num(x.total), 0)) } : 0, { bold: true });
+    tv.numFmt = '#,##0.00'; tv.alignment = C;
+    for (let c = 1; c <= 10; c++) { const cell = ws.getCell(r, c); cell.border = box; cell.fill = fill('FFD9D9D9'); }
+    ws.getRow(r).height = 24;
+    ws.pageSetup.printArea = `A1:J${r}`; ws.pageSetup.printTitlesRow = '5:5';
+  }
+  // ===== الورقة 2: القيد =====
+  {
+    const { ws, put } = sheet('القيد', [34, 13, 12, 78, 16], false);
+    put(2, 1, 'عهدة السيد:', { bold: true }); put(2, 3, nm, { bold: true }).alignment = C;
+    put(2, 4, 'التاريخ', { bold: true }).alignment = { horizontal: 'left' }; put(2, 5, today(), { bold: true });
+    put(3, 1, 'الحساب'); const ca = put(3, 3, custAcc, { bold: true }); ca.alignment = C; ca.fill = fill('FFFFFF00');
+    ['الحساب', 'الصافى', 'الضريبة', 'البيان', 'الفرع'].forEach((h, i) => {
+      const c = put(5, i + 1, h, { bold: true }); c.alignment = C; c.border = box; c.fill = fill('FF8EA9DB'); });
+    ws.getRow(5).height = 22;
+    let r = 6;
+    rows.forEach(x => {
+      const br = isBr(x); const acc = accFor(x);
+      const tax = r2(num(x.tax)); const net = r2(num(x.total) - tax);
+      const accCell = br ? accLabel(acc) : (/^\d+$/.test(acc) ? Number(acc) : acc);
+      const vals = [accCell, net, tax, descOf(x), x.branch === ALL_BR ? ALL_BR : (x.branch || '')];
+      vals.forEach((v, j) => { const c = put(r, j + 1, v); c.border = box; c.alignment = j === 3 ? R : C; if (j === 1 || j === 2) c.numFmt = '#,##0.00'; });
+      if (!acc) ws.getCell(r, 1).fill = fill('FFFFC7CE');
+      r++;
+    });
+    ws.autoFilter = { from: { row: 5, column: 1 }, to: { row: Math.max(r - 1, 5), column: 5 } };
+    ws.pageSetup.printArea = `A1:E${Math.max(r - 1, 5)}`; ws.pageSetup.printTitlesRow = '5:5';
+  }
   const buf = await wb.xlsx.writeBuffer();
   const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = settleFileName('xlsx');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName || ('تفريغ عهدة - ' + nm + '.xlsx');
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  return buf;
 }
 
 /* ===================== الوضع التجريبي (بدون Apps Script) ===================== */
@@ -2128,7 +2219,12 @@ const Demo = {
         return { isMain: a.role === 'أدمن', permList: PL, subs, employees: employees.filter(e => e.level !== 'admin' && !(d.emps.find(x => x.username === e.username && e.username) || {}).perms).map(e => Object.assign(e, { hasLogin: !!d.emps.find(x => x.username === e.username && x.username) })), supervisors: employees.map(e => e.supervisor).filter((s, i, a) => s && a.indexOf(s) === i), reimbursements: d.reimbs.slice().reverse(), lastSync: d.lastSync || '', pending, topups: (d.tops || []).slice().reverse(), brMap: d.brMap || [], cfg: this.cfg(d), reqs: (d.reqs || []).slice().reverse(), branches: (d.brs || []).concat(d.emps.map(e => e.branch)).filter((b, i, a) => b && a.indexOf(b) === i) };
       }
       case 'exportData': {
-        return { rows: d.exps.filter(x => (!r.supervisor || x.supervisor === r.supervisor) && (!r.username || x.username === r.username) && (!r.from || x.invDate >= r.from) && (!r.to || x.invDate <= r.to) && (!r.onlyOpen || isOpen(x))) };
+        return { rows: d.exps.filter(x => (!r.supervisor || x.supervisor === r.supervisor) && (!r.username || x.username === r.username) && (!r.from || x.invDate >= r.from) && (!r.to || x.invDate <= r.to) && (!r.onlyOpen || isOpen(x)) && (!r.reimbNo || x.reimbNo === r.reimbNo)) };
+      }
+      case 'setExpAcc': {
+        const c = this.cfg(d); c.vAcc = c.vAcc || {};
+        d.exps.forEach(x => { if ((r.ids || []).includes(x.id)) { x.acc = r.acc; if (x.vendor && r.acc && x.kind !== 'مصروفات فرع') c.vAcc[x.vendor] = r.acc; } });
+        d.cfg = c; this.save(d); return { count: (r.ids || []).length, vAcc: c.vAcc };
       }
       case 'readInvoice': return { enabled: false };
       case 'subSave': {
@@ -2388,9 +2484,42 @@ $('sfSave').addEventListener('click', async () => {
   } catch (e) { note($('sfErr'), 'err', e.message); }
   busy(b, false);
 });
+function accRow(key, label, val, attr) {
+  return `<div style="display:grid;grid-template-columns:minmax(110px,1fr) 140px minmax(120px,1.4fr);gap:8px;align-items:center;margin-bottom:6px">
+    <span>${esc(label)}</span><input list="coaList" ${attr}="${esc(key)}" value="${esc(val || '')}" dir="ltr" inputmode="numeric" placeholder="رقم الحساب" aria-label="حساب ${esc(label)}" style="min-height:42px">
+    <span class="sub" data-nm>${esc(accName(val))}</span></div>`;
+}
+function renderAccCfg() {
+  const d = S.adm; if (!d || !d.cfg) return;
+  ensureCoaDl();
+  const c = d.cfg; const custom = c.coa && c.coa.length;
+  $('coaInfo').textContent = `${coaList().length} حساب — ${custom ? 'من الملف اللي اترفع' : 'حسابات أساسية بس — ارفع ملف الشجرة من Accs'}`;
+  const cats = [...new Set(Object.values(c.cats || {}).flat())].filter(x => x !== 'أخرى');
+  const cm = catAccMap();
+  $('cfgCatAcc').innerHTML = cats.map(x => accRow(x, x, cm[x], 'data-cat')).join('') || '<span class="sub">لا توجد بنود</span>';
+  const rm = regAccMap(); S.extraReg = S.extraReg || [];
+  const regs = [...new Set(Object.keys(rm).concat((d.brMap || []).map(b => b.region), (d.employees || []).filter(e => e.job === 'مشرف').map(e => e.branch), S.extraReg).map(x => String(x || '').trim()).filter(Boolean))];
+  $('cfgRegAcc').innerHTML = regs.map(x => accRow(x, x, rm[x], 'data-reg')).join('');
+  document.querySelectorAll('#accCard input[list]').forEach(i => i.addEventListener('input', () => { i.parentElement.querySelector('[data-nm]').textContent = accName(i.value.trim()); }));
+}
+$('cfgSaveCatAcc').addEventListener('click', () => { const o = {}; $('cfgCatAcc').querySelectorAll('input[data-cat]').forEach(i => { if (i.value.trim()) o[i.dataset.cat] = i.value.trim(); }); cfgSave('catAcc', o, 'تم حفظ حسابات البنود ✓'); });
+$('cfgSaveRegAcc').addEventListener('click', () => { const o = {}; $('cfgRegAcc').querySelectorAll('input[data-reg]').forEach(i => { if (i.value.trim()) o[i.dataset.reg] = i.value.trim(); }); cfgSave('regAcc', o, 'تم حفظ حسابات المناطق ✓'); });
+$('cfgAddReg').addEventListener('click', () => { const v = $('cfgNewReg').value.trim(); if (!v) return; S.extraReg = (S.extraReg || []).concat(v); $('cfgNewReg').value = ''; renderAccCfg(); });
+$('coaFile').addEventListener('change', async (ev) => {
+  const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+  try {
+    const j = JSON.parse((await f.text()).replace(/^\uFEFF/, ''));
+    const accs = (j.Accounts || j || []).filter(a => a && !a.IsMain && !a.InActive && a.AccountNumber);
+    const nmOf = a => { const t = (a.Translations || []).find(x => x.Language === 'ar') || (a.Translations || [])[0]; return String((t && t.TranslationText) || a.Name || '').trim(); };
+    const list = accs.map(a => [String(a.AccountNumber).trim(), nmOf(a)]).filter(a => /^(3|121|120601)/.test(a[0]));
+    if (!list.length) throw new Error('الملف مش فيه حسابات مصروفات — اتأكد إنه تصدير شجرة الحسابات من Accs');
+    await cfgSave('coa', list, `تم رفع الشجرة ✓ ${list.length} حساب`);
+  } catch (e) { toast(e.message || 'تعذرت قراءة الملف'); }
+});
 function renderCfg() {
   const d = S.adm; if (!d || !d.cfg) return;
   renderSubs();
+  renderAccCfg();
   const c = d.cfg;
   const used = (x) => d.employees.filter(e => e.dept === x).length;
   $('cfgDepts').innerHTML = c.depts.map(x => `<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input value="${esc(x)}" data-old="${esc(x)}" aria-label="اسم القسم ${esc(x)}"><span class="sub" style="white-space:nowrap">${used(x)} موظف</span><button type="button" class="mini" data-dren="${esc(x)}" style="min-height:44px">حفظ الاسم</button><button type="button" class="mini" data-ddel="${esc(x)}" style="min-height:44px;color:var(--red)">حذف</button></div>`).join('');
@@ -2526,7 +2655,7 @@ boot();
     'توصية مدير العمليات': 'Operations manager’s recommendation', 'عرض المرفق': 'View attachment', 'بدون ضريبة': 'No VAT', 'عهدتك': 'Your custody', 'الموضوع': 'Subject',
     'المرفق': 'Attachment', 'ملاحظة': 'Note', 'تم رفضه': 'Rejected', 'ووصله إيميل': 'and was emailed', 'وصل إيميل للموظف': 'Email sent to the employee',
     'صورة محفوظة على الجهاز': 'image saved on device', 'الوضع التجريبي: الصور غير محفوظة': 'Demo mode: images are not saved', 'الوضع التجريبي: المرفقات غير محفوظة': 'Demo mode: attachments are not saved',
-    'من السقف': 'of the cap', 'بدون سقف': 'No cap', 'فرع': 'Branch', 'ترحيل': 'Post', 'المرفقات': 'Attachments'
+    'كل الفروع': 'All branches', 'مصروف موزّع على أكتر من فرع': 'expense split across several branches', 'من السقف': 'of the cap', 'بدون سقف': 'No cap', 'فرع': 'Branch', 'ترحيل': 'Post', 'المرفقات': 'Attachments'
   };
   const NUM = /[0-9٠-٩][0-9٠-٩,.٫٬]*/g;
   const DN = {}; Object.keys(D).forEach(k => { if (k.includes('#')) DN[k] = D[k]; });
