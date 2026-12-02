@@ -706,14 +706,22 @@ body.dark .balance{background:#0B5A41}
       </div>
       <div class="card">
         <h2>الوظائف والصلاحيات</h2>
-        <div class="scroll"><table class="tbl"><tr><th>الوظيفة</th><th>يشوف إيه</th><th>المدير المباشر المعتاد</th></tr>
-          <tr><td><span class="jtag" style="--jc:#5B4BB7">مدير عمليات</span></td><td>كل المصروفات + اعتماد الطلبات</td><td>—</td></tr>
-          <tr><td><span class="jtag" style="--jc:#B8202A">مدير منطقة</span></td><td>مصروفاته + فريقه</td><td>مدير العمليات</td></tr>
-          <tr><td><span class="jtag" style="--jc:#0B6E4F">مشرف</span></td><td>مصروفاته</td><td>مدير المنطقة</td></tr>
-          <tr><td><span class="jtag" style="--jc:#C26A00">فني</span></td><td>مصروفاته</td><td>مدير العمليات</td></tr>
-          <tr><td><span class="jtag" style="--jc:#1F6FB2">سائق</span></td><td>مصروفاته</td><td>مدير الحركة (المشتريات)</td></tr>
-          <tr><td><span class="jtag" style="--jc:#4A5868">موظف إدارة</span></td><td>مصروفاته — ومن له موظفين تحته يشوف مصروفاتهم</td><td>مدير القسم</td></tr>
-        </table></div>
+        <div class="scroll"><table class="tbl"><thead><tr><th>الوظيفة</th><th>يشوف إيه</th><th>المدير المباشر المعتاد</th><th></th></tr></thead><tbody>
+          <tr><td><span class="jtag" style="--jc:#5B4BB7">مدير عمليات</span></td><td>كل المصروفات + اعتماد الطلبات</td><td>—</td><td></td></tr>
+          <tr><td><span class="jtag" style="--jc:#B8202A">مدير منطقة</span></td><td>مصروفاته + فريقه</td><td>مدير العمليات</td><td></td></tr>
+          <tr><td><span class="jtag" style="--jc:#0B6E4F">مشرف</span></td><td>مصروفاته</td><td>مدير المنطقة</td><td></td></tr>
+          <tr><td><span class="jtag" style="--jc:#C26A00">فني</span></td><td>مصروفاته</td><td>مدير العمليات</td><td></td></tr>
+          <tr><td><span class="jtag" style="--jc:#1F6FB2">سائق</span></td><td>مصروفاته</td><td>مدير الحركة (المشتريات)</td><td></td></tr>
+          <tr><td><span class="jtag" style="--jc:#4A5868">موظف إدارة</span></td><td>مصروفاته — ومن له موظفين تحته يشوف مصروفاتهم</td><td>مدير القسم</td><td></td></tr>
+        </tbody><tbody id="jobX"></tbody></table></div>
+        <h3 style="margin:16px 0 4px;font-size:15px">إضافة وظيفة</h3>
+        <div class="filters" style="align-items:end">
+          <div><label class="f" for="jxName">اسم الوظيفة</label><input id="jxName" placeholder="مثال: مدير مشتريات"></div>
+          <div><label class="f" for="jxLevel">يشوف إيه</label><select id="jxLevel"><option value="emp">مصروفاته</option><option value="area">مصروفاته + فريقه</option><option value="ops">كل المصروفات + اعتماد الطلبات</option></select></div>
+          <div><label class="f" for="jxMgr">المدير المباشر المعتاد</label><input id="jxMgr" placeholder="مثال: مدير العمليات"></div>
+        </div>
+        <button class="btn" type="button" id="jxAdd" style="margin-top:10px">إضافة الوظيفة</button>
+        <p class="sub" style="margin:8px 0 0">الوظيفة الجديدة بتظهر في تبويب الموظفين، وفي البنود وسقف العهدة. حدّد البنود بتاعتها من «بنود المصروفات» فوق.</p>
       </div>
     </div>
 
@@ -1315,7 +1323,7 @@ $('fBranch').addEventListener('change', () => { $('fBranch').dataset.v = $('fBra
 /* ---------- الأدمن ---------- */
 async function loadAdmin() {
   const d = await api('adminData');
-  S.adm = d;
+  S.adm = d; syncJobs();
   const withLogin = d.employees.filter(e => e.hasLogin);
   const openAmt = r2(d.employees.reduce((a, e) => a + e.spent, 0)), openCnt = d.employees.reduce((a, e) => a + e.openCount, 0);
   const balSum = r2(withLogin.reduce((a, e) => a + e.balance, 0));
@@ -1372,6 +1380,30 @@ async function loadAdmin() {
 const JOB_GROUPS = [['مدير عمليات', 'مدير العمليات'], ['مدير منطقة', 'مدراء المناطق'], ['مشرف', 'المشرفين'], ['فني', 'الفنيين'], ['سائق', 'السائقين'], ['موظف إدارة', 'موظفو الإدارة'], ['other', 'غير محدد']];
 const JOBS6 = ['موظف إدارة', 'مدير عمليات', 'مدير منطقة', 'مشرف', 'سائق', 'فني'];
 const JOB_COL = { 'مدير عمليات': '#5B4BB7', 'مدير منطقة': '#B8202A', 'مشرف': '#0B6E4F', 'فني': '#C26A00', 'سائق': '#1F6FB2', 'موظف إدارة': '#4A5868', other: '#8A949E' };
+const JOB_BASE = JOBS6.slice();
+const JX_COLS = ['#7A3E9D', '#00838F', '#8D6E00', '#AD1457', '#2E7D32', '#5D4037', '#3949AB', '#6D4C41'];
+const JX_LVL = { emp: 'مصروفاته', area: 'مصروفاته + فريقه', ops: 'كل المصروفات + اعتماد الطلبات' };
+// الوظائف المضافة من الإعدادات تتضاف لنفس القوائم
+function syncJobs() {
+  const xs = ((S.adm && S.adm.cfg && S.adm.cfg.jobsX) || []);
+  JOBS6.splice(0, JOBS6.length, ...JOB_BASE, ...xs.map(j => j.name));
+  for (let i = JOB_GROUPS.length - 1; i >= 0; i--) if (JOB_GROUPS[i][2]) JOB_GROUPS.splice(i, 1);
+  const oi = JOB_GROUPS.findIndex(g => g[0] === 'other');
+  JOB_GROUPS.splice(oi, 0, ...xs.map(j => [j.name, j.name, 1]));
+  xs.forEach((j, i) => { JOB_COL[j.name] = JX_COLS[i % JX_COLS.length]; });
+}
+function renderJobsX() {
+  const xs = (S.adm && S.adm.cfg && S.adm.cfg.jobsX) || [];
+  const used = (n) => ((S.adm && S.adm.employees) || []).filter(e => e.job === n).length;
+  $('jobX').innerHTML = xs.map(j => `<tr><td>${jobTag(j.name)}</td><td>${esc(JX_LVL[j.level] || JX_LVL.emp)}</td><td>${esc(j.mgr || '—')}</td>
+    <td><button type="button" class="mini" data-jxdel="${esc(j.name)}" style="color:var(--red)" aria-label="حذف وظيفة ${esc(j.name)}">حذف</button>${used(j.name) ? ` <span class="sub">${used(j.name)} موظف</span>` : ''}</td></tr>`).join('');
+  $('jobX').querySelectorAll('[data-jxdel]').forEach(b => b.addEventListener('click', () => {
+    const n = b.dataset.jxdel;
+    if (used(n)) return toast(`الوظيفة «${n}» مستخدمة لـ ${used(n)} موظف — غيّر وظيفتهم الأول`);
+    if (!confirm(`حذف وظيفة «${n}»؟`)) return;
+    cfgSave('jobsX', xs.filter(j => j.name !== n), 'تم حذف الوظيفة ✓');
+  }));
+}
 const jobTag = (j) => `<span class="jtag" style="--jc:${JOB_COL[jobKey(j)]}">${esc(jobKey(j) === 'other' ? (j || 'غير محدد') : j)}</span>`;
 const jobKey = (j) => JOB_GROUPS.some(g => g[0] === j) ? j : 'other';
 const jobLabel = (k) => (JOB_GROUPS.find(g => g[0] === k) || ['', 'أخرى'])[1];
@@ -2158,7 +2190,7 @@ const Demo = {
     return d;
   },
   save(d) { store.set('ohda_demo', d); },
-  level(u) { const d = store.get('ohda_demo') || { emps: [] }; return u.role === 'أدمن' ? 'admin' : (u.role === 'مدير عمليات' || u.job === 'مدير عمليات') ? 'ops' : (u.role === 'مدير منطقة' || u.job === 'مدير منطقة' || d.emps.some(e => e.mgr && e.mgr === u.name)) ? 'area' : 'emp'; },
+  level(u) { const d = store.get('ohda_demo') || { emps: [] }; const xl = ((d.cfg && d.cfg.jobsX) || []).find(j => j.name === u.job); if (xl && xl.level !== 'emp') return xl.level; return u.role === 'أدمن' ? 'admin' : (u.role === 'مدير عمليات' || u.job === 'مدير عمليات') ? 'ops' : (u.role === 'مدير منطقة' || u.job === 'مدير منطقة' || d.emps.some(e => e.mgr && e.mgr === u.name)) ? 'area' : 'emp'; },
   cfg(d) { return Object.assign({ depts: ['المحاسبة', 'المشتريات', 'الموارد البشرية', 'تقنية المعلومات'], cats: { 'مشرف': ['خامات', 'نظافة', 'صيانة فرع', 'أخرى'], 'سائق': ['بنزين', 'صيانة سيارة', 'غسيل', 'أخرى'], 'فني': ['قطع غيار', 'أدوات', 'أخرى'], 'مدير منطقة': ['ضيافة', 'نقل', 'أخرى'], 'مدير عمليات': ['ضيافة', 'أخرى'], 'موظف إدارة': ['مستلزمات مكتبية', 'أخرى'] }, caps: {}, readOn: true }, d.cfg || {}); },
   user(d, token) { const u = d.emps.find(e => e.username === token); if (!u) throw new Error('سجّل الدخول أولاً'); return u; },
   validate(e) {
@@ -2502,6 +2534,14 @@ function renderAccCfg() {
   $('cfgRegAcc').innerHTML = regs.map(x => accRow(x, x, rm[x], 'data-reg')).join('');
   document.querySelectorAll('#accCard input[list]').forEach(i => i.addEventListener('input', () => { i.parentElement.querySelector('[data-nm]').textContent = accName(i.value.trim()); }));
 }
+$('jxAdd').addEventListener('click', () => {
+  const name = $('jxName').value.replace(/\s+/g, ' ').trim();
+  if (!name) return toast('اكتب اسم الوظيفة');
+  if (JOBS6.includes(name)) return toast('الوظيفة دي موجودة أصلاً');
+  const xs = ((S.adm.cfg && S.adm.cfg.jobsX) || []).concat([{ name, level: $('jxLevel').value, mgr: $('jxMgr').value.trim() }]);
+  $('jxName').value = ''; $('jxMgr').value = '';
+  cfgSave('jobsX', xs, `تمت إضافة وظيفة «${name}» ✓`);
+});
 $('cfgSaveCatAcc').addEventListener('click', () => { const o = {}; $('cfgCatAcc').querySelectorAll('input[data-cat]').forEach(i => { if (i.value.trim()) o[i.dataset.cat] = i.value.trim(); }); cfgSave('catAcc', o, 'تم حفظ حسابات البنود ✓'); });
 $('cfgSaveRegAcc').addEventListener('click', () => { const o = {}; $('cfgRegAcc').querySelectorAll('input[data-reg]').forEach(i => { if (i.value.trim()) o[i.dataset.reg] = i.value.trim(); }); cfgSave('regAcc', o, 'تم حفظ حسابات المناطق ✓'); });
 $('cfgAddReg').addEventListener('click', () => { const v = $('cfgNewReg').value.trim(); if (!v) return; S.extraReg = (S.extraReg || []).concat(v); $('cfgNewReg').value = ''; renderAccCfg(); });
@@ -2518,8 +2558,10 @@ $('coaFile').addEventListener('change', async (ev) => {
 });
 function renderCfg() {
   const d = S.adm; if (!d || !d.cfg) return;
+  syncJobs();
   renderSubs();
   renderAccCfg();
+  renderJobsX();
   const c = d.cfg;
   const used = (x) => d.employees.filter(e => e.dept === x).length;
   $('cfgDepts').innerHTML = c.depts.map(x => `<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input value="${esc(x)}" data-old="${esc(x)}" aria-label="اسم القسم ${esc(x)}"><span class="sub" style="white-space:nowrap">${used(x)} موظف</span><button type="button" class="mini" data-dren="${esc(x)}" style="min-height:44px">حفظ الاسم</button><button type="button" class="mini" data-ddel="${esc(x)}" style="min-height:44px;color:var(--red)">حذف</button></div>`).join('');
