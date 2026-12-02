@@ -1988,52 +1988,62 @@ async function settleXlsx() {
 }
 async function settleXlsxBuild() {
   await loadScript(EXCELJS_URL);
-  const st = S.settle; const rows = settleSelected();
-  const t = new Date(); const dstr = `${String(t.getDate()).padStart(2, '0')}/${String(t.getMonth() + 1).padStart(2, '0')}/${t.getFullYear()}`;
+  const st = S.settle;
+  const sel = settleSelected();
+  const isBr = x => x.kind === 'مصروفات فرع';
+  const byDate = (p, q) => String(p.invDate).localeCompare(String(q.invDate));
+  const rows = sel.filter(isBr).sort(byDate).concat(sel.filter(x => !isBr(x)).sort(byDate));
+  const emp = ((S.adm && S.adm.employees) || []).find(e => e.username === st.user) || {};
+  const nm = supName(st.name);
+  const dmy = d => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${+m[3]}-${+m[2]}-${m[1]}` : String(d || ''); };
   const wb = new window.ExcelJS.Workbook(); wb.creator = 'نظام العهد';
   const ws = wb.addWorksheet('تفريغ عهدة', {
-    views: [{ rightToLeft: true, showGridLines: false }],
-    pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0,
-      margins: { left: 0.4, right: 0.4, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } }
+    views: [{ rightToLeft: true, state: 'frozen', ySplit: 5 }],
+    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0,
+      margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } }
   });
-  ws.columns = [{ width: 6 }, { width: 46 }, { width: 18 }, { width: 18 }, { width: 14 }, { width: 13 }];
+  ws.columns = [{ width: 5 }, { width: 13 }, { width: 16 }, { width: 18 }, { width: 24 }, { width: 13 }, { width: 22 }, { width: 11 }, { width: 58 }, { width: 11 }];
   const font = { name: 'Arial', size: 11 };
-  const thin = { style: 'thin', color: { argb: 'FF9AA09A' } };
+  const thin = { style: 'thin', color: { argb: 'FFA6A6A6' } };
   const box = { top: thin, left: thin, bottom: thin, right: thin };
   const C = { horizontal: 'center', vertical: 'middle', wrapText: true };
+  const fill = argb => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
   const put = (r, c, v, f) => { const cell = ws.getCell(r, c); cell.value = v; cell.font = Object.assign({}, font, f || {}); return cell; };
-  // الشعار والعنوان
-  try { const img = wb.addImage({ base64: LOGO, extension: 'jpeg' }); ws.addImage(img, { tl: { col: 5, row: 0.2 }, ext: { width: 85, height: 100 } }); } catch (e) {}
-  [[1, 'شركة ستار العربية', { bold: true, size: 16, color: { argb: 'FFB8202A' } }], [2, 'Arabian Star Company', { bold: true, size: 13, color: { argb: 'FFB8202A' }, name: 'Georgia' }],
-   [3, 'بيان تفصيلي بتفريغ عهدة', { bold: true, size: 13 }], [4, 'Custody Settlement Statement', { bold: true, size: 12, name: 'Georgia' }]]
-    .forEach(([r, v, f]) => { ws.mergeCells(r, 1, r, 5); put(r, 1, v, f).alignment = C; ws.getRow(r).height = 22; });
-  put(6, 1, 'عهدة السيد:', { bold: true }); ws.mergeCells(6, 2, 6, 3); put(6, 2, supName(st.name), { bold: true }).border = { bottom: { style: 'dotted' } };
-  put(6, 5, 'التاريخ:', { bold: true }).alignment = { horizontal: 'left' }; put(6, 6, dstr);
+  // العنوان
+  ws.mergeCells(1, 1, 1, 10);
+  const t = put(1, 1, 'بيان تفصيلي بتفريغ عهدة - شركة ستار العربية', { bold: true, size: 14, color: { argb: 'FFFFFFFF' } });
+  t.alignment = C; t.fill = fill('FFC00000'); ws.getRow(1).height = 26;
+  put(2, 2, 'عهدة السيد:', { bold: true }); ws.mergeCells(2, 4, 2, 5); put(2, 4, nm, { bold: true });
+  put(2, 7, 'التاريخ').alignment = { horizontal: 'left' }; put(2, 8, today(), { bold: true });
+  put(3, 2, 'الحساب'); ws.mergeCells(3, 4, 3, 5); put(3, 4, 'عهدة ' + nm + (emp.id ? ' - ' + emp.id : ''), { bold: true });
   // رأس الجدول
-  const H = [['م', 'No.'], ['البيان', 'Description'], ['الفرع', 'Branch'], ['رقم الفاتورة', 'Invoice No.'], ['المبلغ', 'Amount'], ['التاريخ', 'Date']];
-  H.forEach(([a, e], i) => { const c = put(8, i + 1, { richText: [{ text: a + '\n', font: Object.assign({}, font, { bold: true }) }, { text: e, font: { name: 'Georgia', size: 9, bold: true } }] });
-    c.alignment = C; c.border = box; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9DED9' } }; });
-  ws.getRow(8).height = 34;
-  let r = 9;
+  const H = ['م', 'التاريخ', 'رقم الفاتورة', 'الفرع', 'المورد', 'العملية', 'الصنف', 'المبلغ', 'البيان', 'الضريبة'];
+  H.forEach((h, i) => { const c = put(5, i + 1, h, { bold: true, color: { argb: 'FFFFFFFF' } }); c.alignment = C; c.border = box; c.fill = fill('FF1F4E78'); });
+  ws.getRow(5).height = 22;
+  let r = 6;
   rows.forEach((x, i) => {
-    const vals = [i + 1, x.desc + (x.vendor && x.kind !== 'مصروفات فرع' ? ' — ' + x.vendor : ''), x.branch || '', x.invNo || (x.kind === 'مصروفات فرع' ? 'قيد آلي' : x.id), r2(num(x.total)), fmtD(x.invDate)];
-    vals.forEach((v, j) => { const c = put(r, j + 1, v); c.border = box; c.alignment = j === 1 ? { horizontal: 'right', vertical: 'middle', wrapText: true } : C; if (j === 4) c.numFmt = '#,##0.00'; });
-    ws.getRow(r).height = 22; r++;
+    const br = isBr(x); const branch = x.branch || ''; const item = String(x.desc || '').trim();
+    const desc = br ? `قيمة مصروفات لفرع ${branch} بتاريخ ${dmy(x.invDate)}`
+      : `قيمة شراء ${item} لفرع ${branch} ${x.invNo || ''} من ${x.vendor || ''} بتاريخ ${dmy(x.invDate)}`.replace(/\s+/g, ' ');
+    const vals = [i + 1, String(x.invDate || '').slice(0, 10), br ? '' : String(x.invNo || ''), branch, br ? '' : (x.vendor || ''), br ? 'مصروفات' : '', br ? '' : item,
+      r2(num(x.total)), desc, num(x.tax) > 0 ? 'يوجد' : 'لايوجد'];
+    vals.forEach((v, j) => {
+      const c = put(r, j + 1, v); c.border = box; c.fill = fill(br ? 'FFDDD9C4' : 'FFFFF2CC');
+      c.alignment = j === 8 ? { horizontal: 'right', vertical: 'middle', wrapText: true } : C;
+      if (j === 7) c.numFmt = '#,##0.00';
+    });
+    ws.getRow(r).height = br ? 20 : 34; r++;
   });
-  // الإجمالي
-  ws.mergeCells(r, 1, r, 4);
-  const tl = put(r, 1, 'إجمالي المبلغ   Total Amount', { bold: true }); tl.alignment = C;
-  const tv = put(r, 5, rows.length ? { formula: `SUM(E9:E${r - 1})`, result: r2(rows.reduce((a, x) => a + num(x.total), 0)) } : 0, { bold: true });
+  // صفوف فاضية + الإجمالي
+  for (let k = 0; k < 3; k++, r++) for (let c = 1; c <= 10; c++) { const cell = ws.getCell(r, c); cell.border = box; cell.fill = fill('FFFFF2CC'); }
+  ws.mergeCells(r, 1, r, 7);
+  put(r, 1, 'الإجمالي', { bold: true }).alignment = C;
+  const tv = put(r, 8, rows.length ? { formula: `SUM(H6:H${r - 1})`, result: r2(rows.reduce((a, x) => a + num(x.total), 0)) } : 0, { bold: true });
   tv.numFmt = '#,##0.00'; tv.alignment = C;
-  for (let c = 1; c <= 6; c++) { const cell = ws.getCell(r, c); cell.border = box; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8E8E8' } }; }
-  ws.getRow(r).height = 26;
-  // التوقيعات
-  r += 3;
-  put(r, 1, 'إعداد  Prepared By', { bold: true }); ws.mergeCells(r, 1, r, 2);
-  put(r, 4, 'المراجعة والتدقيق  Review & Audit', { bold: true }); ws.mergeCells(r, 4, r, 6);
-  r += 2;
-  [[1, 2], [4, 6]].forEach(([a, b]) => { ws.mergeCells(r, a, r, b); ws.getCell(r, a).border = { bottom: { style: 'dotted' } }; });
-  ws.pageSetup.printArea = `A1:F${r}`;
+  for (let c = 1; c <= 10; c++) { const cell = ws.getCell(r, c); cell.border = box; cell.fill = fill('FFD9D9D9'); }
+  ws.getRow(r).height = 24;
+  ws.pageSetup.printArea = `A1:J${r}`;
+  ws.pageSetup.printTitlesRow = '5:5';
   const buf = await wb.xlsx.writeBuffer();
   const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = settleFileName('xlsx');
