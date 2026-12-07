@@ -2269,9 +2269,10 @@ const Demo = {
     return o;
   },
   dup(d, e, except, user) {
-    if (!e.vat) return;
-    const x = d.exps.find(x => x.id !== except && (!user || x.username === user) && x.vat === e.vat && x.invDate === e.invDate && Math.abs(x.total - e.total) < 0.01);
-    if (x) throw new Error('هذه الفاتورة مسجلة من قبل برقم ' + x.id + ' باسم ' + x.empName);
+    const k = v => String(v || '').replace(/[\s\-\/#]/g, '').replace(/^0+/, '').toUpperCase();
+    if (e.kind === 'مصروفات فرع' || !k(e.invNo)) return;
+    const x = d.exps.find(x => x.id !== except && x.kind !== 'مصروفات فرع' && k(x.invNo) === k(e.invNo) && (e.vat && x.vat ? x.vat === e.vat : String(x.vendor).replace(/\s+/g, '') === String(e.vendor).replace(/\s+/g, '')));
+    if (x) throw new Error('فاتورة رقم ' + e.invNo + ' من نفس المورد مسجلة من قبل برقم ' + x.id + ' باسم ' + x.empName);
   },
   async call(r) {
     await new Promise(res => setTimeout(res, 250));
@@ -2747,7 +2748,7 @@ boot();
     'قطع غيار': 'Spare parts', 'أدوات': 'Tools', 'ضيافة': 'Hospitality', 'نقل': 'Transport', 'مستلزمات مكتبية': 'Office supplies',
     'المحاسبة': 'Accounting', 'المشتريات': 'Purchasing', 'الموارد البشرية': 'Human resources', 'تقنية المعلومات': 'IT',
     'سجّل الدخول أولاً': 'Please sign in first', 'تاريخ الفاتورة غير صحيح': 'Invalid invoice date', 'اكتب اسم المورد': 'Enter the supplier name', 'المبلغ غير صحيح': 'Invalid amount',
-    'اكتب البيان': 'Enter a description', 'هذه الفاتورة مسجلة من قبل برقم': 'This invoice is already recorded as', 'باسم': 'by', 'بانتظار الموافقة': 'Awaiting approval',
+    'اكتب البيان': 'Enter a description', 'هذه الفاتورة مسجلة من قبل برقم': 'This invoice is already recorded as', 'من نفس المورد مسجلة من قبل برقم': 'from the same supplier is already recorded as', 'فاتورة رقم': 'Invoice no.', 'باسم': 'by', 'بانتظار الموافقة': 'Awaiting approval',
     'حسابك بانتظار موافقة الإدارة': 'Your account is awaiting management approval', 'اسم المستخدم أو الرمز غير صحيح': 'Wrong username or PIN', 'تحت الطلب': 'Pending',
     'المصروف غير موجود': 'Expense not found', 'لا يمكن تعديل مصروف تم اعتماده': 'An approved expense can’t be edited', 'لا يمكنك حذف مصروف موظف آخر': 'You can’t delete another employee’s expense',
     'لا يمكن حذف مصروف تم اعتماده': 'An approved expense can’t be deleted', 'عندك طلب لسه تحت المراجعة': 'You already have a request under review', 'الرمز الحالي غير صحيح': 'Current PIN is wrong',
