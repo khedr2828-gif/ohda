@@ -2268,9 +2268,9 @@ const Demo = {
     if (!o.desc) throw new Error('اكتب البيان');
     return o;
   },
-  dup(d, e, except) {
+  dup(d, e, except, user) {
     if (!e.vat) return;
-    const x = d.exps.find(x => x.id !== except && x.vat === e.vat && x.invDate === e.invDate && Math.abs(x.total - e.total) < 0.01);
+    const x = d.exps.find(x => x.id !== except && (!user || x.username === user) && x.vat === e.vat && x.invDate === e.invDate && Math.abs(x.total - e.total) < 0.01);
     if (x) throw new Error('هذه الفاتورة مسجلة من قبل برقم ' + x.id + ' باسم ' + x.empName);
   },
   async call(r) {
@@ -2293,7 +2293,7 @@ const Demo = {
         return { cats: cfg.cats[u.job] || cfg.cats['مشرف'], cap: num(u.cap) || num(cfg.caps[u.job]) || 0, reqCount: Demo.level(u) === 'ops' ? (d.reqs || []).filter(x => x.status === 'تحت الطلب').length : 0, user: Object.assign({}, u, { level: Demo.level(u) }), custody: u.custody, spent, balance: r2(u.custody - spent), expenses: mine, branches, lastSync: d.lastSync || '', topups: (d.tops || []).filter(t => t.username === u.username).reverse() };
       }
       case 'addExpense': {
-        const u = this.user(d, r.token); const e = this.validate(r.expense); this.dup(d, e);
+        const u = this.user(d, r.token); const e = this.validate(r.expense); this.dup(d, e, null, u.username);
         const id = 'EXP-' + String(d.exps.length + 1).padStart(5, '0');
         d.exps.push(Object.assign({ id, createdAt: new Date().toISOString(), username: u.username, empName: u.name, supervisor: u.supervisor, status: 'جديد', reimbNo: '', image: r.image ? '(صورة محفوظة على الجهاز)' : '' }, e));
         this.save(d); return { id };
@@ -2302,7 +2302,7 @@ const Demo = {
         const u = this.user(d, r.token); const x = d.exps.find(e => e.id === r.id);
         if (!x || (x.username !== u.username && u.role !== 'أدمن')) throw new Error('المصروف غير موجود');
         if (!isOpen(x) && u.role !== 'أدمن') throw new Error('لا يمكن تعديل مصروف تم اعتماده');
-        const e = this.validate(r.expense); this.dup(d, e, x.id); Object.assign(x, e); this.save(d); return { id: x.id };
+        const e = this.validate(r.expense); this.dup(d, e, x.id, x.username); Object.assign(x, e); this.save(d); return { id: x.id };
       }
       case 'adminData': {
         const a = this.user(d, r.token); if (a.role !== 'أدمن' && a.role !== 'مستخدم إداري') throw new Error('هذه العملية للأدمن فقط');
