@@ -483,6 +483,11 @@ body.dark .balance{background:#0B5A41}
           <span class="sub" style="font-size:12px">صورة أو PDF</span>
         </button>
       </div>
+      <button class="btn sec" id="manBtn" type="button" style="margin-top:10px;min-height:48px">✍️ تسجيل يدوي بدون صورة</button>
+    </div>
+    <div id="manBar" class="note ok hidden" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <span>تسجيل يدوي — اكتب البيانات تحت</span>
+      <button class="link" id="manPhoto" type="button">إرفاق صورة</button>
     </div>
     <div id="photoArea" class="card hidden">
       <div class="photo">
@@ -922,7 +927,7 @@ async function applyParts() {
 // add = true: جزء إضافي لنفس الفاتورة. غير كده: فاتورة جديدة (الأجزاء القديمة تتمسح)
 async function onPhoto(file, add) {
   if (!file) return;
-  $('scanArea').classList.add('hidden'); $('photoArea').classList.remove('hidden');
+  $('scanArea').classList.add('hidden'); $('manBar').classList.add('hidden'); $('photoArea').classList.remove('hidden');
   const st = $('qrStatus');
   if (!add) S.parts = [];
   const room = MAX_PARTS - S.parts.length;
@@ -1164,6 +1169,8 @@ function setKind(k) {
   $('lblNet').textContent = br ? 'المبلغ' : 'المبلغ قبل الضريبة';
   $('lblTotal').textContent = br ? 'إجمالي المصروفات' : 'الإجمالي بعد الضريبة';
   $('fBranch').required = br;
+  $('manBtn').classList.toggle('hidden', br);
+  if (br && !$('manBar').classList.contains('hidden')) setManual(false);
   if (br) { $('fTax').value = ''; showSummary(false); autoBranchDesc(); }
   updateForm();
 }
@@ -1234,6 +1241,7 @@ function openForm(x) {
   $('formTitle').textContent = x ? 'تصحيح مصروف ' + x.id : 'مصروف جديد';
   $('saveBtn').textContent = x ? 'حفظ التصحيح' : 'حفظ وخصم من الرصيد';
   $('scanArea').classList.toggle('hidden', !!x);
+  $('manBar').classList.add('hidden');
   $('photoArea').classList.add('hidden');
   $('fDate').value = x ? x.invDate : today();
   $('fVendor').value = x ? x.vendor : '';
@@ -1337,6 +1345,14 @@ async function deleteExp(x, btn) {
 }
 $('delBtn').addEventListener('click', () => deleteExp(S.editing, $('delBtn')));
 $('camBtn').addEventListener('click', () => $('camInput').click());
+// تسجيل يدوي: إخفاء أزرار التصوير والانتقال للنموذج مباشرة (فاتورة المشتريات بس — مصروفات الفرع مرفقها إجباري)
+function setManual(on) {
+  $('scanArea').classList.toggle('hidden', on);
+  $('manBar').classList.toggle('hidden', !on);
+  if (on) { S.source = 'يدوي'; showSummary(false); $('fDate').focus(); $('expForm').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+}
+$('manBtn').addEventListener('click', () => setManual(true));
+$('manPhoto').addEventListener('click', () => setManual(false));
 $('galBtn').addEventListener('click', () => { $('galInput').click(); loadScript(PDFJS_URL).catch(() => {}); });
 $('retake').addEventListener('click', () => $('camInput').click());
 $('regal').addEventListener('click', () => $('galInput').click());
@@ -2804,7 +2820,7 @@ boot();
     'الفروع المحددة من الإدارة تظهر أولاً — وتقدر تضيف عليها فروع تانية انت مسؤول عنها': 'Branches assigned by management appear first — you can add other branches you are responsible for',
     'حفظ فروعي': 'Save my branches', 'البريد الإلكتروني': 'Email', 'لاستلام إشعارات طلبات الاعتماد': 'To receive approval request notifications', 'حفظ البريد': 'Save email',
     'حفظ رقم الجوال': 'Save mobile number', 'الرمز الحالي': 'Current PIN', 'الرمز الجديد': 'New PIN', 'تأكيد الرمز الجديد': 'Confirm new PIN', 'تغيير الرمز السري': 'Change PIN',
-    'مصروف جديد': 'New expense', 'فاتورة مشتريات': 'Purchase invoice', 'مصروفات الفرع': 'Branch expenses', 'تصوير بالكاميرا': 'Take photo', 'من الجهاز': 'From device',
+    'مصروف جديد': 'New expense', 'فاتورة مشتريات': 'Purchase invoice', 'مصروفات الفرع': 'Branch expenses', 'تصوير بالكاميرا': 'Take photo', 'من الجهاز': 'From device', '✍️ تسجيل يدوي بدون صورة': '✍️ Manual entry without photo', 'تسجيل يدوي — اكتب البيانات تحت': 'Manual entry — fill in the details below', 'إرفاق صورة': 'Attach photo',
     'صورة أو PDF': 'Image or PDF', 'تصوير من جديد': 'Retake photo', 'اختيار ملف آخر': 'Choose another file', 'بيانات الفاتورة': 'Invoice details', 'حتى تاريخ': 'Up to date',
     'تاريخ الفاتورة': 'Invoice date', 'رقم الفاتورة': 'Invoice number', 'اسم الشركة / المورد': 'Company / supplier', 'الرقم الضريبي': 'VAT number',
     'المبلغ قبل الضريبة': 'Amount before VAT', 'قيمة الضريبة': 'VAT amount', 'احسب الضريبة 15% تلقائياً': 'Calculate 15% VAT automatically', 'الإجمالي بعد الضريبة': 'Total incl. VAT',
