@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B6E4F">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="مصروفات العهد">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>مصروفات العهد</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -238,6 +244,7 @@ body.dark .balance{background:#0B5A41}
     <button class="dr-item" data-go="topup"><span>طلب تعزيز عهدة</span></button>
   </div>
   <button class="dr-item" data-go="settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>الإعدادات</span></button>
+  <button class="dr-item hidden instBtn" data-go="install"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>تثبيت التطبيق على الجوال</span></button>
   <div style="flex:1"></div>
   <button class="dr-item" data-go="logout" style="color:var(--red)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>تسجيل الخروج</span></button>
 </nav>
@@ -258,6 +265,7 @@ body.dark .balance{background:#0B5A41}
       <button class="btn" style="margin-top:16px" type="submit">دخول</button>
     </form>
     <button class="btn sec" type="button" id="toReg">إنشاء حساب</button>
+    <button class="link hidden instBtn" type="button" id="instLogin" style="display:block;margin:16px auto 0;min-height:44px">📲 تثبيت التطبيق على الجوال</button>
   </section>
 
   <!-- ============ إنشاء حساب ============ -->
@@ -1627,6 +1635,7 @@ $('drawer').querySelectorAll('[data-go]').forEach(b => b.addEventListener('click
   else if (g === 'settings') openSettings();
   else if (g === 'req') openReq();
   else if (g === 'logout') logout();
+  else if (g === 'install') installApp();
 }));
 
 function applyMode(m) {
@@ -2668,6 +2677,31 @@ $('emailForm').addEventListener('submit', async (ev) => {
 });
 
 try { $('loginLogo').src = LOGO; } catch (e) {}
+
+/* ---------- تطبيق على الجوال (PWA) ---------- */
+// أندرويد/كمبيوتر: زرار تثبيت بضغطة. آيفون: شرح «مشاركة ← إضافة إلى الشاشة الرئيسية» (أبل مش بتسمح بالتثبيت المباشر).
+let installEvt = null;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function showInstall(on) { document.querySelectorAll('.instBtn').forEach(b => b.classList.toggle('hidden', !on)); }
+function installApp() {
+  if (installEvt) {
+    installEvt.prompt();
+    installEvt.userChoice.finally(() => { installEvt = null; showInstall(false); });
+  } else if (isIOS()) {
+    alert('تثبيت التطبيق على الآيفون:\n\n1) افتح الرابط من متصفح Safari\n2) اضغط زر المشاركة (المربع اللي طالع منه سهم) تحت الشاشة\n3) اختار «إضافة إلى الشاشة الرئيسية»\n4) اضغط «إضافة»\n\nهتلاقي أيقونة «مصروفات العهد» على الشاشة الرئيسية.');
+  } else {
+    alert('من قائمة المتصفح (⋮) اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».');
+  }
+}
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; showInstall(true); });
+window.addEventListener('appinstalled', () => { installEvt = null; showInstall(false); });
+if (!isStandalone() && isIOS()) showInstall(true);
+$('instLogin').addEventListener('click', installApp);
+if ('serviceWorker' in navigator && window.isSecureContext && location.protocol !== 'file:') {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+
 boot();
 </script>
 <script>
@@ -2677,7 +2711,7 @@ boot();
     'مرحباً': 'Welcome', 'الرئيسية': 'Home', 'تسجيل مصروف': 'Add expense', 'مصروفاتي': 'My expenses', 'ملخص الشهر': 'Monthly summary',
     'الطلبات': 'Requests', 'الطلبات ▾': 'Requests ▾', 'طلب اعتماد': 'Approval request', 'طلب تعزيز عهدة': 'Custody top-up request', 'الإعدادات': 'Settings',
     'تسجيل الخروج': 'Log out', 'مصروفات العهد': 'Custody Expenses', 'سجّل الدخول باسم المستخدم والرمز السري': 'Sign in with your username and PIN',
-    'اسم المستخدم': 'Username', 'الرمز السري': 'PIN', 'دخول': 'Sign in', 'إنشاء حساب': 'Create account', 'ابحث عن اسمك': 'Find your name',
+    'اسم المستخدم': 'Username', 'الرمز السري': 'PIN', 'دخول': 'Sign in', 'إنشاء حساب': 'Create account', 'تثبيت التطبيق على الجوال': 'Install the app', '📲 تثبيت التطبيق على الجوال': '📲 Install the app', 'ابحث عن اسمك': 'Find your name',
     'اسمك في سجل العهد': 'Your name in the custody register', 'اسم المستخدم (بالإنجليزي)': 'Username (English letters)', 'تأكيد الرمز': 'Confirm PIN',
     'رقم الجوال': 'Mobile number', 'إنشاء الحساب': 'Create account',
     'طلبك يوصل للإدارة، وبعد الموافقة تقدر تدخل باسم المستخدم والرمز': 'Your request goes to management; after approval you can sign in with your username and PIN',
