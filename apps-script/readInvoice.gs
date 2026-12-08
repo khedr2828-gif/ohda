@@ -145,11 +145,19 @@ function readInvoice_(r) {
   return { enabled: true, data: out };
 }
 
-// شغّلها مرة واحدة من المحرر: بتطلب صلاحية الاتصال بـ Gemini وبتتأكد إن المفتاح شغال (لازم تطبع 200)
+// شغّلها من المحرر: بتطلب صلاحية الاتصال بـ Gemini وبتجرب المفتاح على كل موديل في القايمة.
+// 200 = شغال | 503/429 = الخدمة مزحومة (مؤقت) | 400/403 = مشكلة في المفتاح | 404 = الموديل متقفل
 function authorizeGemini() {
   if (!GEMINI_KEY) throw new Error('ضيف GEMINI_KEY في Project Settings ← Script Properties الأول');
-  const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_MODELS[0] + ':generateContent', {
+  const res = UrlFetchApp.fetchAll(GEMINI_MODELS.map(md => ({
+    url: 'https://generativelanguage.googleapis.com/v1beta/models/' + md + ':generateContent',
     method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': GEMINI_KEY },
-    payload: JSON.stringify({ contents: [{ parts: [{ text: 'reply OK' }] }] }) });
-  Logger.log(r.getResponseCode() + ' ' + (r.getResponseCode() === 200 ? 'المفتاح شغال ✓' : r.getContentText().slice(0, 300)));
+    payload: JSON.stringify({ contents: [{ parts: [{ text: 'reply OK' }] }] }) })));
+  let okN = 0;
+  res.forEach((r, i) => {
+    const c = r.getResponseCode(); if (c === 200) okN++;
+    let msg = ''; try { msg = ((JSON.parse(r.getContentText()).error) || {}).message || ''; } catch (e) { }
+    Logger.log(GEMINI_MODELS[i] + ': ' + c + (c === 200 ? ' ✓' : ' — ' + String(msg).slice(0, 200)));
+  });
+  Logger.log(okN ? 'المفتاح شغال ✓ (' + okN + ' موديل متاح من ' + GEMINI_MODELS.length + ')' : 'ولا موديل اشتغل — ابعت السطور اللي فوق');
 }
