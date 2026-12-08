@@ -2260,7 +2260,9 @@ const Demo = {
   cfg(d) { return Object.assign({ depts: ['المحاسبة', 'المشتريات', 'الموارد البشرية', 'تقنية المعلومات'], cats: { 'مشرف': ['خامات', 'نظافة', 'صيانة فرع', 'أخرى'], 'سائق': ['بنزين', 'صيانة سيارة', 'غسيل', 'أخرى'], 'فني': ['قطع غيار', 'أدوات', 'أخرى'], 'مدير منطقة': ['ضيافة', 'نقل', 'أخرى'], 'مدير عمليات': ['ضيافة', 'أخرى'], 'موظف إدارة': ['مستلزمات مكتبية', 'أخرى'] }, caps: {}, readOn: true }, d.cfg || {}); },
   user(d, token) { const u = d.emps.find(e => e.username === token); if (!u) throw new Error('سجّل الدخول أولاً'); return u; },
   validate(e) {
-    const o = { invNo: String(e.invNo || ''), invDate: String(e.invDate || ''), vendor: String(e.vendor || '').trim(), vat: String(e.vat || ''), net: r2(num(e.net)), tax: r2(num(e.tax)), desc: String(e.desc || '').trim(), branch: e.branch, source: e.source, cat: String(e.cat || '') };
+    const o = { invNo: String(e.invNo || ''), invDate: String(e.invDate || ''), vendor: String(e.vendor || '').trim(), vat: String(e.vat || ''), net: r2(num(e.net)), tax: r2(num(e.tax)), desc: String(e.desc || '').trim(), branch: e.branch, source: e.source, cat: String(e.cat || ''),
+      kind: e.kind === 'مصروفات فرع' ? 'مصروفات فرع' : 'فاتورة', upTo: String(e.upTo || ''), fromDate: String(e.fromDate || '') };
+    if (o.kind === 'مصروفات فرع') o.tax = 0; // مصروفات الفرع غير خاضعة للضريبة
     o.total = r2(o.net + o.tax);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(o.invDate)) throw new Error('تاريخ الفاتورة غير صحيح');
     if (!o.vendor) throw new Error('اكتب اسم المورد');
