@@ -22,6 +22,14 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'IBM Plex Sans A
 .app.wide{max-width:1180px}
 #imgBox{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
 #imgBox img{max-width:100%;max-height:100%;border-radius:8px;background:#fff}
+#imgBox.tall{overflow:auto;align-items:flex-start}
+#imgBox.tall img{max-height:none}
+.parts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.part{position:relative;width:64px;height:84px;border-radius:8px;border:1px solid var(--line2);overflow:hidden;background:#fff}
+.part img{width:100%;height:100%;object-fit:cover}
+.part b{position:absolute;bottom:2px;right:4px;font-size:12px;background:rgba(255,255,255,.9);border-radius:6px;padding:0 5px}
+.part button{position:absolute;top:2px;left:2px;width:28px;height:28px;border-radius:999px;border:0;background:rgba(15,27,45,.75);color:#fff;font:inherit;font-size:14px;cursor:pointer}
+.addpart{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line2)}
 #imgBox button{position:absolute;top:14px;left:14px}
 .jobcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:0 0 12px}
 .jobcard{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px;border-radius:12px;border:1px solid var(--line2);background:var(--card);font:inherit;color:var(--ink);cursor:pointer;text-align:right;border-top:3px solid var(--jc,var(--g))}
@@ -135,7 +143,7 @@ button.row:hover,.addbtn:hover,.scanbox:hover{border-color:var(--g);box-shadow:v
 .btn.sec{background:var(--card);color:var(--ink);border:1px solid var(--line2);font-size:16px;font-weight:600;min-height:48px}
 .link{background:none;border:0;color:var(--g);font:inherit;font-weight:600;font-size:14px;cursor:pointer;min-height:44px}
 .photo{display:flex;gap:12px;align-items:center}
-.photo img{width:72px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.photo img{width:72px;height:96px;object-fit:cover;object-position:top;border-radius:8px;border:1px solid var(--line);cursor:zoom-in}
 .scanbox{min-height:132px;justify-content:center;display:flex;flex-direction:column;align-items:center;gap:10px;padding:26px 16px;border:2px dashed var(--g);border-radius:16px;background:var(--card);width:100%;font:inherit;color:var(--ink);cursor:pointer}
 .scanbox .ic{width:60px;height:60px;border-radius:16px;background:var(--gl);color:var(--g);display:flex;align-items:center;justify-content:center}
 .note{font-size:14px;line-height:20px;border-radius:12px;padding:12px;margin-top:12px}
@@ -484,6 +492,12 @@ body.dark .balance{background:#0B5A41}
           <div style="display:flex;gap:14px"><button class="link" id="retake" type="button">تصوير من جديد</button><button class="link" id="regal" type="button">اختيار ملف آخر</button></div>
         </div>
       </div>
+      <div id="partsList" class="parts hidden" aria-label="أجزاء الفاتورة"></div>
+      <div id="addPart" class="addpart hidden">
+        <span class="sub" style="width:100%">الفاتورة طويلة؟ صوّرها على أجزاء من فوق لتحت (لحد <span id="partMax">4</span> أجزاء)</span>
+        <button class="link" id="partCam" type="button">➕ تصوير الجزء التالي</button>
+        <button class="link" id="partGal" type="button">➕ جزء من الجهاز</button>
+      </div>
     </div>
     <form id="expForm" class="card">
       <h2 id="formH2">بيانات الفاتورة</h2>
@@ -820,20 +834,6 @@ const PDFJS_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.mi
 const PDFJS_WORKER = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
 const isPdf = (f) => f && (f.type === 'application/pdf' || /\.pdf$/i.test(f.name || ''));
 
-// الصفحة الأولى من الـ PDF تُرسم مباشرة بالمقاس المطلوب (بدون PNG وسيط بدقة عالية)
-async function pdfFirstPage(file, max) {
-  await loadScript(PDFJS_URL);
-  const lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
-  const doc = await lib.getDocument({ data: await file.arrayBuffer() }).promise;
-  const page = await doc.getPage(1);
-  const base = page.getViewport({ scale: 1 });
-  const vp = page.getViewport({ scale: max / Math.max(base.width, base.height) });
-  const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-  await page.render({ canvasContext: ctx, viewport: vp }).promise;
-  doc.destroy();
-  return c;
-}
 // فك الصورة خارج الخيط الرئيسي لو المتصفح يدعم createImageBitmap
 async function decodeImage(file) {
   if (window.createImageBitmap) { try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) {} }
@@ -852,27 +852,98 @@ function drawScaled(img, max) {
 }
 // صورة أو PDF ← JPEG جاهز للإرسال (أقصى ضلع 1400 بكسل)
 async function fileToJpeg(file, max = 1400) {
-  if (isPdf(file)) return (await pdfFirstPage(file, max)).toDataURL('image/jpeg', 0.72);
+  if (isPdf(file)) return (await pdfPages(file, max, 1))[0].toDataURL('image/jpeg', 0.72);
   const img = await decodeImage(file);
   const c = drawScaled(img, max);
   if (img.close) img.close();
   return c.toDataURL('image/jpeg', 0.72);
 }
-async function onPhoto(file) {
+
+/* ---------- الفاتورة الطويلة: أكتر من صورة ← صورة واحدة ---------- */
+// الأجزاء بتتلزق تحت بعض في صورة واحدة قبل الرفع، فالسيرفر والشيت ما بيتغيروش (رابط صورة واحد لكل مصروف)
+const MAX_PARTS = 4;
+// صفحات الـ PDF (لحد limit صفحات) ← canvases
+async function pdfPages(file, max, limit) {
+  await loadScript(PDFJS_URL);
+  const lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
+  const doc = await lib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const out = [];
+  try {
+    for (let i = 1; i <= Math.min(doc.numPages, limit); i++) {
+      const page = await doc.getPage(i);
+      const base = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: max / Math.max(base.width, base.height) });
+      const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      out.push(c);
+    }
+  } finally { doc.destroy(); }
+  return out;
+}
+async function fileToCanvases(file, limit) {
+  if (isPdf(file)) return pdfPages(file, 1400, limit);
+  const img = await decodeImage(file);
+  const c = drawScaled(img, 1400);
+  if (img.close) img.close();
+  return [c];
+}
+// جزء واحد: نفس الصورة القديمة بالظبط. أكتر من جزء: عرض موحّد (لحد 1200) وطول لحد 4800 بكسل، وخط فاصل خفيف بين الأجزاء
+function stitchParts(parts) {
+  if (parts.length === 1) return parts[0].toDataURL('image/jpeg', 0.72);
+  const W = Math.min(1200, Math.max(...parts.map(c => c.width)));
+  const hs = parts.map(c => Math.round(c.height * W / c.width)), gap = 10;
+  const H = hs.reduce((a, b) => a + b, 0) + gap * (parts.length - 1);
+  const k = Math.min(1, 4800 / H);
+  const out = document.createElement('canvas'); out.width = Math.round(W * k); out.height = Math.round(H * k);
+  const ctx = out.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, out.width, out.height);
+  let y = 0;
+  parts.forEach((c, i) => {
+    if (i) { ctx.fillStyle = '#C9D1CD'; ctx.fillRect(0, Math.round((y - gap / 2) * k), out.width, Math.max(1, Math.round(2 * k))); }
+    ctx.drawImage(c, 0, Math.round(y * k), out.width, Math.round(hs[i] * k));
+    y += hs[i] + gap;
+  });
+  return out.toDataURL('image/jpeg', 0.75);
+}
+function renderParts() {
+  const n = S.parts.length;
+  $('partsList').classList.toggle('hidden', n < 2);
+  $('partsList').innerHTML = n < 2 ? '' : S.parts.map((p, i) => `<div class="part"><img src="${p.thumb}" alt="الجزء ${i + 1}"><b>${i + 1}</b><button type="button" data-delpart="${i}" aria-label="حذف الجزء ${i + 1}">✕</button></div>`).join('');
+  $('addPart').classList.toggle('hidden', !n || n >= MAX_PARTS);
+  $('partMax').textContent = MAX_PARTS;
+}
+async function applyParts() {
+  S.image = stitchParts(S.parts.map(p => p.c));
+  $('photoPrev').src = S.image; $('photoPrev').classList.remove('hidden');
+  renderParts();
+  S.source = 'يدوي';
+  await readNow();
+}
+// add = true: جزء إضافي لنفس الفاتورة. غير كده: فاتورة جديدة (الأجزاء القديمة تتمسح)
+async function onPhoto(file, add) {
   if (!file) return;
   $('scanArea').classList.add('hidden'); $('photoArea').classList.remove('hidden');
   const st = $('qrStatus');
+  if (!add) S.parts = [];
+  const room = MAX_PARTS - S.parts.length;
+  if (room <= 0) { note(st, 'warn', 'وصلت للحد الأقصى ' + MAX_PARTS + ' أجزاء'); return; }
   st.innerHTML = '<div class="note ok">جارٍ إرفاق الفاتورة…</div>';
   try {
-    S.image = await fileToJpeg(file);
-    $('photoPrev').src = S.image; $('photoPrev').classList.remove('hidden');
-    S.source = 'يدوي';
-    await readNow();
+    const cs = await fileToCanvases(file, room);
+    cs.forEach(c => S.parts.push({ c, thumb: drawScaled(c, 160).toDataURL('image/jpeg', 0.6) }));
+    await applyParts();
   } catch (e) {
     note(st, 'err', e.message || 'تعذرت قراءة الصورة');
   }
   updateForm();
 }
+// الضغط على الصورة يفتحها كاملة (للتأكد إن كل الأجزاء ظاهرة)
+$('photoPrev').addEventListener('click', () => { if (S.image) { $('imgEl').src = S.image; $('imgBox').classList.remove('hidden'); } });
+$('partsList').addEventListener('click', async (ev) => {
+  const b = ev.target.closest('[data-delpart]'); if (!b) return;
+  S.parts.splice(+b.dataset.delpart, 1);
+  if (S.parts.length) { await applyParts(); updateForm(); }
+});
 async function readNow() {
   const st = $('qrStatus');
   if (!S.image) return;
@@ -1069,7 +1140,8 @@ async function showImg(b, id) {
   catch (e) { toast(e.message); }
   busy(b, false);
 }
-$('imgClose').addEventListener('click', () => { $('imgBox').classList.add('hidden'); $('imgEl').removeAttribute('src'); });
+$('imgClose').addEventListener('click', () => { $('imgBox').classList.add('hidden'); $('imgBox').classList.remove('tall'); $('imgEl').removeAttribute('src'); });
+$('imgEl').addEventListener('load', () => { const i = $('imgEl'); $('imgBox').classList.toggle('tall', i.naturalHeight > i.naturalWidth * 2.2); });
 $('imgBox').addEventListener('click', (ev) => { if (ev.target === $('imgBox')) $('imgClose').click(); });
 $('teamBtn').addEventListener('click', async () => {
   show('team');
@@ -1158,7 +1230,7 @@ function showSummary(on) {
 }
 
 function openForm(x) {
-  S.editing = x; S.image = null; S.source = x ? 'تعديل' : 'يدوي';
+  S.editing = x; S.image = null; S.parts = []; renderParts(); S.source = x ? 'تعديل' : 'يدوي';
   $('formTitle').textContent = x ? 'تصحيح مصروف ' + x.id : 'مصروف جديد';
   $('saveBtn').textContent = x ? 'حفظ التصحيح' : 'حفظ وخصم من الرصيد';
   $('scanArea').classList.toggle('hidden', !!x);
@@ -1268,8 +1340,11 @@ $('camBtn').addEventListener('click', () => $('camInput').click());
 $('galBtn').addEventListener('click', () => { $('galInput').click(); loadScript(PDFJS_URL).catch(() => {}); });
 $('retake').addEventListener('click', () => $('camInput').click());
 $('regal').addEventListener('click', () => $('galInput').click());
-$('camInput').addEventListener('change', (e) => { onPhoto(e.target.files[0]); e.target.value = ''; });
-$('galInput').addEventListener('change', (e) => { onPhoto(e.target.files[0]); e.target.value = ''; });
+$('partCam').addEventListener('click', () => { S.addPart = true; $('camInput').click(); });
+$('partGal').addEventListener('click', () => { S.addPart = true; $('galInput').click(); loadScript(PDFJS_URL).catch(() => {}); });
+['camBtn', 'galBtn', 'retake', 'regal'].forEach(id => $(id).addEventListener('click', () => { S.addPart = false; }, true));
+$('camInput').addEventListener('change', (e) => { onPhoto(e.target.files[0], S.addPart); S.addPart = false; e.target.value = ''; });
+$('galInput').addEventListener('change', (e) => { onPhoto(e.target.files[0], S.addPart); S.addPart = false; e.target.value = ''; });
 $('calcTax').addEventListener('click', () => { $('fTax').value = r2(num($('fNet').value) * 0.15).toFixed(2); updateForm(); });
 ['fNet', 'fTax', 'fVat', 'fVendor', 'fDesc'].forEach(id => $(id).addEventListener('input', updateForm));
 
@@ -2711,7 +2786,7 @@ boot();
     'مرحباً': 'Welcome', 'الرئيسية': 'Home', 'تسجيل مصروف': 'Add expense', 'مصروفاتي': 'My expenses', 'ملخص الشهر': 'Monthly summary',
     'الطلبات': 'Requests', 'الطلبات ▾': 'Requests ▾', 'طلب اعتماد': 'Approval request', 'طلب تعزيز عهدة': 'Custody top-up request', 'الإعدادات': 'Settings',
     'تسجيل الخروج': 'Log out', 'مصروفات العهد': 'Custody Expenses', 'سجّل الدخول باسم المستخدم والرمز السري': 'Sign in with your username and PIN',
-    'اسم المستخدم': 'Username', 'الرمز السري': 'PIN', 'دخول': 'Sign in', 'إنشاء حساب': 'Create account', 'تثبيت التطبيق على الجوال': 'Install the app', '📲 تثبيت التطبيق على الجوال': '📲 Install the app', 'ابحث عن اسمك': 'Find your name',
+    'اسم المستخدم': 'Username', 'الرمز السري': 'PIN', 'دخول': 'Sign in', 'إنشاء حساب': 'Create account', '➕ تصوير الجزء التالي': '➕ Photo of next part', '➕ جزء من الجهاز': '➕ Part from device', 'تثبيت التطبيق على الجوال': 'Install the app', '📲 تثبيت التطبيق على الجوال': '📲 Install the app', 'ابحث عن اسمك': 'Find your name',
     'اسمك في سجل العهد': 'Your name in the custody register', 'اسم المستخدم (بالإنجليزي)': 'Username (English letters)', 'تأكيد الرمز': 'Confirm PIN',
     'رقم الجوال': 'Mobile number', 'إنشاء الحساب': 'Create account',
     'طلبك يوصل للإدارة، وبعد الموافقة تقدر تدخل باسم المستخدم والرمز': 'Your request goes to management; after approval you can sign in with your username and PIN',
