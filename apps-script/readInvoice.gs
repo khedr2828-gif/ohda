@@ -4,7 +4,7 @@
 //        Property: GEMINI_KEY      Value: مفتاح Gemini (الجديد بعد إلغاء القديم)  ← Save
 //   2) في Code.gs امسح:
 //        - سطر  const GEMINI_KEY = '...';   (والتعليقين اللي فوقه)
-//        - سطر  const GEMINI_MODELS = [...];
+//        - سطر  const GEMINI_MODELS = [...];  (أو الأسطر بتاعته)
 //        - الدوال: geminiJson_ و readBranch_ و readInvoice_ و authorizeGemini
 //   3) الصق محتوى هذا الملف في آخر Code.gs واحفظ.
 //   4) شغّل authorizeGemini من القائمة مرة واحدة: لازم يطبع 200 في السجل (Execution log).
@@ -24,7 +24,11 @@
 
 // لو الخاصية مش موجودة: القراءة التلقائية تتقفل والفاتورة تُرفق كصورة بس (زي ما كان لما المفتاح فاضي)
 const GEMINI_KEY = PropertiesService.getScriptProperties().getProperty('GEMINI_KEY') || '';
-const GEMINI_MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+// ترتيب الموديلات: flash-lite الأول (مجاني وأسرع)، flash-latest احتياطي (بيرجّع 429 لما حصته المجانية تخلص).
+// gemini-2.5-flash و gemini-2.0-flash اتشالوا (بيرجّعوا 404 — جوجل قفلتهم).
+// تقدر تغيّر القايمة من غير كود: Script Property باسم GEMINI_MODELS، الأسماء مفصولة بفاصلة.
+const GEMINI_MODELS = (PropertiesService.getScriptProperties().getProperty('GEMINI_MODELS') || 'gemini-flash-lite-latest,gemini-flash-latest')
+  .split(',').map(x => x.trim()).filter(Boolean);
 
 // إعدادات التفكير حسب نوع الموديل: 2.5 ← thinkingBudget = 0 (إيقاف)، 2.0 ← لا شيء، 3 وما بعده والأسماء latest ← thinkingLevel = low
 function thinkingFor_(model) {
