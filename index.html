@@ -506,11 +506,11 @@ body.dark .balance{background:#0B5A41}
       <div style="display:flex;justify-content:space-between;align-items:center;background:var(--gl);border-radius:12px;padding:12px;margin-top:6px">
         <span style="color:var(--g2);font-size:14px" id="lblTotal">الإجمالي بعد الضريبة</span><b id="fTotal" style="color:var(--g2);font-size:18px">0.00</b>
       </div>
-      <label class="f" for="fCat">البند</label>
-      <select id="fCat"></select>
       <label class="f" for="fDesc" style="color:var(--ink);font-weight:700;font-size:15px">البيان <span style="color:var(--red)">*</span></label>
       <textarea id="fDesc" placeholder="اكتب بيان المصروف…" required></textarea>
-      <div id="suggWrap" class="hidden"><div class="sub" style="margin-top:8px">اقتراحات من أصناف الفاتورة وبيانات سابقة — اضغط لاستخدامها</div><div class="chips" id="sugg"></div></div>
+      <div id="suggWrap" class="hidden"><div class="sub" style="margin-top:8px">بيانات سابقة لنفس المورد — اضغط لاستخدامها</div><div class="chips" id="sugg"></div></div>
+      <label class="f" for="fCat" style="color:var(--ink);font-weight:700;font-size:15px">نوع المصروف (البند) <span class="invOnly" style="color:var(--red)">*</span></label>
+      <select id="fCat"></select>
       <label class="f" for="fBranch">الفرع</label>
       <input id="fBrQ" type="search" placeholder="ابحث عن الفرع…" autocomplete="off" aria-label="بحث عن فرع" style="margin-bottom:6px">
       <select id="fBranch"></select>
@@ -858,7 +858,7 @@ async function onPhoto(file) {
   try {
     S.image = await fileToJpeg(file);
     $('photoPrev').src = S.image; $('photoPrev').classList.remove('hidden');
-    S.source = 'يدوي'; S.items = [];
+    S.source = 'يدوي';
     await readNow();
   } catch (e) {
     note(st, 'err', e.message || 'تعذرت قراءة الصورة');
@@ -897,9 +897,9 @@ async function readNow() {
       if (d.vat) $('fVat').value = d.vat;
       if (d.net !== null) $('fNet').value = Number(d.net).toFixed(2);
       if (d.tax !== null) $('fTax').value = Number(d.tax).toFixed(2);
-      S.items = d.items || []; S.source = 'قراءة تلقائية';
+      S.source = 'قراءة تلقائية';
       const got = d.vendor && d.net !== null;
-      note(st, got ? 'ok' : 'warn', got ? 'تمت قراءة الفاتورة ✓ راجع البيانات واكتب البيان' : 'تمت قراءة جزء من الفاتورة — أكمل الباقي يدوياً');
+      note(st, got ? 'ok' : 'warn', got ? 'تمت قراءة الفاتورة ✓ راجع البيانات واكتب البيان واختار البند' : 'تمت قراءة جزء من الفاتورة — أكمل الباقي يدوياً');
       showSummary(got);
       $('fDesc').focus();
     } else if (rd && !rd.enabled) {
@@ -1150,7 +1150,7 @@ function showSummary(on) {
 }
 
 function openForm(x) {
-  S.editing = x; S.image = null; S.items = []; S.source = x ? 'تعديل' : 'يدوي';
+  S.editing = x; S.image = null; S.source = x ? 'تعديل' : 'يدوي';
   $('formTitle').textContent = x ? 'تصحيح مصروف ' + x.id : 'مصروف جديد';
   $('saveBtn').textContent = x ? 'حفظ التصحيح' : 'حفظ وخصم من الرصيد';
   $('scanArea').classList.toggle('hidden', !!x);
@@ -1284,9 +1284,7 @@ function updateForm() {
   // اقتراحات البيان من مصروفات سابقة لنفس المورد
   const v = $('fVendor').value.trim();
   const prev = S.me.expenses.filter(e => (vat && e.vat === vat) || (v && e.vendor === v)).map(e => e.desc);
-  const it = (S.items || []).map(x => x.name).filter(Boolean);
-  const fromItems = it.length ? ['شراء ' + it.slice(0, 4).join('، ')].concat(it.length > 1 ? it.slice(0, 3) : []) : [];
-  const all = fromItems.concat(prev);
+  const all = prev;
   const uniq = all.filter((d, i) => d && all.indexOf(d) === i).slice(0, 6);
   $('suggWrap').classList.toggle('hidden', !uniq.length);
   $('sugg').innerHTML = uniq.map(d => `<button type="button" class="chip">${esc(d)}</button>`).join('');
@@ -1306,6 +1304,7 @@ $('expForm').addEventListener('submit', async (ev) => {
     if (!expense.branch.trim()) { note($('formErr'), 'err', 'اختر الفرع'); return; }
     if (!S.image && !(S.editing && S.editing.image)) { note($('formErr'), 'err', 'مصروفات الفرع لازم يكون معاها مرفق — صوّر الكشف أو الإيصالات'); return; }
   }
+  if (S.kind !== 'br' && !expense.cat && $('fCat').options.length > 1) { note($('formErr'), 'err', 'اختار البند'); $('fCat').focus(); return; }
   const badNum = (v) => String(v || '').trim() && !/^[\d٠-٩.,٫\s]+$/.test(String(v).trim());
   if (badNum($('fNet').value) || (S.kind !== 'br' && badNum($('fTax').value))) { note($('formErr'), 'err', 'المبلغ لازم يكون أرقام بس'); return; }
   if (expense.vat && !/^3\d{13}3$/.test(expense.vat)) { note($('formErr'), 'err', 'الرقم الضريبي لازم يكون 15 رقم ويبدأ وينتهي بـ 3'); return; }
@@ -2273,6 +2272,7 @@ const Demo = {
     if (!o.vendor) throw new Error('اكتب اسم المورد');
     if (o.total <= 0) throw new Error('المبلغ غير صحيح');
     if (!o.desc) throw new Error('اكتب البيان');
+    if (o.kind !== 'مصروفات فرع' && !o.cat) throw new Error('اختار البند');
     return o;
   },
   dup(d, e, except, user) {
@@ -2699,7 +2699,7 @@ boot();
     'صورة أو PDF': 'Image or PDF', 'تصوير من جديد': 'Retake photo', 'اختيار ملف آخر': 'Choose another file', 'بيانات الفاتورة': 'Invoice details', 'حتى تاريخ': 'Up to date',
     'تاريخ الفاتورة': 'Invoice date', 'رقم الفاتورة': 'Invoice number', 'اسم الشركة / المورد': 'Company / supplier', 'الرقم الضريبي': 'VAT number',
     'المبلغ قبل الضريبة': 'Amount before VAT', 'قيمة الضريبة': 'VAT amount', 'احسب الضريبة 15% تلقائياً': 'Calculate 15% VAT automatically', 'الإجمالي بعد الضريبة': 'Total incl. VAT',
-    'البند': 'Category', 'البيان': 'Description', 'اقتراحات من أصناف الفاتورة وبيانات سابقة — اضغط لاستخدامها': 'Suggestions from invoice items and past entries — tap to use',
+    'البند': 'Category', 'البيان': 'Description', 'بيانات سابقة لنفس المورد — اضغط لاستخدامها': 'Past descriptions for this supplier — tap to use', 'نوع المصروف (البند)': 'Expense type (category)', 'اختار البند': 'Choose a category',
     'الفرع': 'Branch', 'قيمة المصروف': 'Expense amount', 'الرصيد بعد الخصم': 'Balance after deduction', 'قيمة الفاتورة أكبر من الرصيد المتاح': 'Invoice amount exceeds the available balance',
     'حفظ وخصم من الرصيد': 'Save & deduct from balance', 'حذف هذا المصروف': 'Delete this expense', 'إعداد: محمود خضر': 'Prepared by: Mahmoud Khedr',
     'القائمة الرئيسية': 'Main menu', 'إغلاق القائمة': 'Close menu', 'رجوع': 'Back', 'اكتب جزء من اسمك…': 'Type part of your name…', 'القائمة': 'Menu', 'تحديث': 'Refresh',
@@ -2711,7 +2711,7 @@ boot();
     'جارٍ إرفاق الفاتورة…': 'Attaching invoice…', 'تعذرت قراءة الصورة': 'Could not read the image', 'جارٍ قراءة بيانات الفاتورة… (قد تأخذ حتى 30 ثانية)': 'Reading invoice data… (may take up to 30 seconds)',
     '↻ إعادة القراءة': '↻ Read again', 'الفرع المقروء «': 'The detected branch «', '» مش في فروعك — اختاره من القائمة': '» is not in your branches — pick it from the list',
     'قراءة تلقائية': 'Auto-read', 'تمت قراءة التاريخ والفرع والمبلغ ✓ راجعها واحفظ': 'Date, branch and amount were read ✓ review and save',
-    'تمت قراءة جزء من البيانات — أكمل الباقي يدوياً': 'Part of the data was read — complete the rest manually', 'تمت قراءة الفاتورة ✓ راجع البيانات واكتب البيان': 'Invoice read ✓ review the data and add a description',
+    'تمت قراءة جزء من البيانات — أكمل الباقي يدوياً': 'Part of the data was read — complete the rest manually', 'تمت قراءة الفاتورة ✓ راجع البيانات واكتب البيان واختار البند': 'Invoice read ✓ review the data, add a description and choose a category',
     'تمت قراءة جزء من الفاتورة — أكمل الباقي يدوياً': 'Part of the invoice was read — complete the rest manually',
     'القراءة التلقائية غير مفعّلة حالياً — تم إرفاق الصورة، أدخل البيانات يدوياً': 'Auto-read is currently off — image attached, enter the data manually',
     'جارٍ الدخول': 'Signing in', 'رصيد الدفتر محدّث في': 'Ledger balance updated on', 'كل مصروفات الموظفين': 'All employees’ expenses', 'مصروفات الموظفين التابعين لي': 'Expenses of my team',

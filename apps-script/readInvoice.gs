@@ -16,7 +16,7 @@
 //   - إيقاف/تقليل "التفكير" (thinking) في موديلات Gemini — هو أكبر سبب للبطء في الموديلات الحديثة.
 //   - responseSchema: الموديل بيرجّع JSON بالشكل المطلوب بالظبط، فمفيش ردود طويلة ولا أخطاء JSON تستدعي إعادة.
 //   - تقرير مصروفات الفرع: مبقاش يطلب كل سطور الجدول (التطبيق ما بيستخدمهاش) — بس الفرع والتواريخ والإجمالي.
-//   - الأصناف في الفاتورة: أول 6 بس (التطبيق بيستخدم أول 4 للاقتراحات).
+//   - أصناف الفاتورة مش بتتقري خالص: البيان والبند يدخلهم الموظف بنفسه.
 //   - لو الموديل الأساسي فشل: باقي الموديلات بتتجرب مع بعض في نفس اللحظة (fetchAll) بدل واحد ورا التاني،
 //     وانتظار أقل بين المحاولات.
 //   - المفتاح بيتبعت في الهيدر بدل الرابط.
@@ -124,15 +124,14 @@ function readInvoice_(r) {
   if (!m) throw new Error('لا توجد صورة');
   if (r.kind === 'br') return readBranch_(m);
   const schema = { type: 'OBJECT', properties: {
-    date: STR_, invoice_no: STR_, vendor: STR_, vat_number: STR_, net: NUM_, vat: NUM_, total: NUM_,
-    items: { type: 'ARRAY', nullable: true, items: { type: 'OBJECT', properties: { name: STR_, qty: NUM_, amount: NUM_ } } }
+    date: STR_, invoice_no: STR_, vendor: STR_, vat_number: STR_, net: NUM_, vat: NUM_, total: NUM_
   } };
   const prompt = 'هذه صورة فاتورة مشتريات سعودية، قد تكون مطبوعة أو مكتوبة بخط اليد، بالعربية أو الإنجليزية. ' +
     'استخرج البيانات وأرجع JSON فقط بهذا الشكل: ' +
-    '{"date":"YYYY-MM-DD","invoice_no":"","vendor":"","vat_number":"","net":0,"vat":0,"total":0,"items":[{"name":"","qty":0,"amount":0}]}. ' +
+    '{"date":"YYYY-MM-DD","invoice_no":"","vendor":"","vat_number":"","net":0,"vat":0,"total":0}. ' +
     'القواعد: حوّل الأرقام العربية الهندية إلى أرقام إنجليزية. vat_number أرقام فقط. net = المبلغ قبل الضريبة، vat = قيمة الضريبة، total = الإجمالي بعد الضريبة. ' +
     'إذا لم تُذكر الضريبة في الفاتورة اجعل vat = 0 و net = total. لا تخمّن: أي قيمة غير موجودة أو غير مقروءة اجعلها null. ' +
-    'items: أول 6 أصناف فقط، بأسمائها كما هي في الفاتورة باختصار.';
+    'لا تقرأ أصناف الفاتورة — البيان والبند يدخلهم الموظف بنفسه.';
   const d = geminiJson_(m, prompt, schema);
   const ar = v => String(v).replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c));
   const n = v => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? null : round_(Number(v));
@@ -142,7 +141,7 @@ function readInvoice_(r) {
     vendor: d.vendor ? String(d.vendor).trim() : '',
     vat: d.vat_number ? ar(d.vat_number).replace(/\D/g, '') : '',
     net: n(d.net), tax: n(d.vat), total: n(d.total),
-    items: (d.items || []).filter(x => x && x.name).slice(0, 6).map(x => ({ name: String(x.name).trim(), qty: n(x.qty), amount: n(x.amount) }))
+    items: []  // الأصناف مش بتتقري (البيان يدوي) — الحقل فاضي عشان شكل الرد يفضل زي ما هو
   };
   if (out.net === null && out.total !== null) out.net = round_(out.total - (out.tax || 0));
   if (out.tax === null && out.total !== null && out.net !== null) out.tax = round_(out.total - out.net);
