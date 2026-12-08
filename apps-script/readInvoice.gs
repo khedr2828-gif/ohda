@@ -1,9 +1,16 @@
-// ===== قراءة الفواتير — نسخة أسرع من geminiJson_ و readBranch_ و readInvoice_ =====
+// ===== قراءة الفواتير (Gemini) — مفتاح من Script Properties + قراءة أسرع =====
 // طريقة التركيب في محرر Apps Script (Code.gs):
-//   1) امسح الدوال القديمة: geminiJson_ و readBranch_ و readInvoice_ وسطر GEMINI_MODELS.
-//   2) الصق مكانها محتوى هذا الملف.
-//   3) سيب سطر GEMINI_KEY زي ما هو عندك بالمفتاح الحقيقي (الملف ده ما فيهوش المفتاح عمداً — المستودع عام).
-//   4) Deploy → Manage deployments → Edit → Version: New version → Deploy.
+//   1) Project Settings (⚙️) ← Script Properties ← Add script property:
+//        Property: GEMINI_KEY      Value: مفتاح Gemini (الجديد بعد إلغاء القديم)  ← Save
+//   2) في Code.gs امسح:
+//        - سطر  const GEMINI_KEY = '...';   (والتعليقين اللي فوقه)
+//        - سطر  const GEMINI_MODELS = [...];
+//        - الدوال: geminiJson_ و readBranch_ و readInvoice_ و authorizeGemini
+//   3) الصق محتوى هذا الملف في آخر Code.gs واحفظ.
+//   4) شغّل authorizeGemini من القائمة مرة واحدة: لازم يطبع 200 في السجل (Execution log).
+//   5) Deploy → Manage deployments → Edit (✏️) → Version: New version → Deploy.
+//
+// المفتاح مش مكتوب في الكود خالص — بيتقري من Script Properties، فالكود ده آمن في المستودع العام.
 //
 // إيه اللي اتغيّر عشان السرعة:
 //   - إيقاف/تقليل "التفكير" (thinking) في موديلات Gemini — هو أكبر سبب للبطء في الموديلات الحديثة.
@@ -15,6 +22,8 @@
 //   - المفتاح بيتبعت في الهيدر بدل الرابط.
 // شكل الرد للتطبيق (index.html) زي ما هو بالظبط — مفيش تعديل مطلوب في الواجهة.
 
+// لو الخاصية مش موجودة: القراءة التلقائية تتقفل والفاتورة تُرفق كصورة بس (زي ما كان لما المفتاح فاضي)
+const GEMINI_KEY = PropertiesService.getScriptProperties().getProperty('GEMINI_KEY') || '';
 const GEMINI_MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
 
 // إعدادات التفكير حسب نوع الموديل: 2.5 ← thinkingBudget = 0 (إيقاف)، 2.0 ← لا شيء، 3 وما بعده والأسماء latest ← thinkingLevel = low
@@ -134,4 +143,13 @@ function readInvoice_(r) {
   if (out.net === null && out.total !== null) out.net = round_(out.total - (out.tax || 0));
   if (out.tax === null && out.total !== null && out.net !== null) out.tax = round_(out.total - out.net);
   return { enabled: true, data: out };
+}
+
+// شغّلها مرة واحدة من المحرر: بتطلب صلاحية الاتصال بـ Gemini وبتتأكد إن المفتاح شغال (لازم تطبع 200)
+function authorizeGemini() {
+  if (!GEMINI_KEY) throw new Error('ضيف GEMINI_KEY في Project Settings ← Script Properties الأول');
+  const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_MODELS[0] + ':generateContent', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': GEMINI_KEY },
+    payload: JSON.stringify({ contents: [{ parts: [{ text: 'reply OK' }] }] }) });
+  Logger.log(r.getResponseCode() + ' ' + (r.getResponseCode() === 200 ? 'المفتاح شغال ✓' : r.getContentText().slice(0, 300)));
 }
