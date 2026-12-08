@@ -79,6 +79,7 @@
 
 ### الواجهة (هذا المستودع)
 - التطبيق كله في ملف واحد: `index.html` (HTML + CSS + JavaScript، حوالي 2900 سطر)، منشور على GitHub Pages (يوجد `.nojekyll`).
+- التطبيق قابل للتثبيت على الجوال (PWA): `manifest.webmanifest` و`sw.js` و`icons/` (من شعار LOGO). الـ service worker يجيب صفحة التطبيق من النت أولاً، ويحفظ مكتبات jsDelivr والخطوط فقط، ولا يلمس طلبات السيرفر — لا تجعله يحفظ أي بيانات موظفين أو مصروفات على الجهاز.
 - لا يوجد build ولا npm. المكتبات تُحمّل من jsDelivr عند الحاجة: SheetJS (`xlsx`)، ExcelJS، pdf.js، html2canvas، jsPDF، html2pdf.
 - الشاشات أقسام `<section id="v-...">`: login، reg (إنشاء حساب)، home، form (تسجيل مصروف)، topup (طلب تعبئة عهدة)، month، team (فريق مدير المنطقة)، req (طلبات الاعتماد)، settings، admin.
 - صلاحيات التبويبات في الثابت `TAB_PERM`، والوظائف في `JOB_GROUPS` و`JOB_COL`.
