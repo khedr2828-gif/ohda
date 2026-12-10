@@ -534,8 +534,8 @@ body.dark .balance{background:#0B5A41}
       <div style="display:flex;justify-content:space-between;align-items:center;background:var(--gl);border-radius:12px;padding:12px;margin-top:6px">
         <span style="color:var(--g2);font-size:14px" id="lblTotal">الإجمالي بعد الضريبة</span><b id="fTotal" style="color:var(--g2);font-size:18px">0.00</b>
       </div>
-      <label class="f" for="fDesc" style="color:var(--ink);font-weight:700;font-size:15px">البيان <span style="color:var(--red)">*</span></label>
-      <textarea id="fDesc" placeholder="اكتب بيان المصروف…" required></textarea>
+      <label class="f" for="fDesc" style="color:var(--ink);font-weight:700;font-size:15px">البيان <span class="sub" style="font-weight:400">(اختياري)</span></label>
+      <textarea id="fDesc" placeholder="اكتب بيان المصروف…"></textarea>
       <div id="suggWrap" class="hidden"><div class="sub" style="margin-top:8px">بيانات سابقة لنفس المورد — اضغط لاستخدامها</div><div class="chips" id="sugg"></div></div>
       <label class="f" for="fCat" style="color:var(--ink);font-weight:700;font-size:15px">نوع المصروف (البند) <span class="invOnly" style="color:var(--red)">*</span></label>
       <select id="fCat"></select>
@@ -2382,7 +2382,6 @@ const Demo = {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(o.invDate)) throw new Error('تاريخ الفاتورة غير صحيح');
     if (!o.vendor) throw new Error('اكتب اسم المورد');
     if (o.total <= 0) throw new Error('المبلغ غير صحيح');
-    if (!o.desc) throw new Error('اكتب البيان');
     if (o.kind !== 'مصروفات فرع' && !o.cat) throw new Error('اختار البند');
     return o;
   },
@@ -2835,7 +2834,7 @@ boot();
     'صورة أو PDF': 'Image or PDF', 'تصوير من جديد': 'Retake photo', 'اختيار ملف آخر': 'Choose another file', 'بيانات الفاتورة': 'Invoice details', 'حتى تاريخ': 'Up to date',
     'تاريخ الفاتورة': 'Invoice date', 'رقم الفاتورة': 'Invoice number', 'اسم الشركة / المورد': 'Company / supplier', 'الرقم الضريبي': 'VAT number',
     'المبلغ قبل الضريبة': 'Amount before VAT', 'قيمة الضريبة': 'VAT amount', 'احسب الضريبة 15% تلقائياً': 'Calculate 15% VAT automatically', 'الإجمالي بعد الضريبة': 'Total incl. VAT',
-    'البند': 'Category', 'البيان': 'Description', 'بيانات سابقة لنفس المورد — اضغط لاستخدامها': 'Past descriptions for this supplier — tap to use', 'نوع المصروف (البند)': 'Expense type (category)', 'اختار البند': 'Choose a category',
+    'البند': 'Category', 'البيان': 'Description', '(اختياري)': '(optional)', 'بيانات سابقة لنفس المورد — اضغط لاستخدامها': 'Past descriptions for this supplier — tap to use', 'نوع المصروف (البند)': 'Expense type (category)', 'اختار البند': 'Choose a category',
     'الفرع': 'Branch', 'قيمة المصروف': 'Expense amount', 'الرصيد بعد الخصم': 'Balance after deduction', 'قيمة الفاتورة أكبر من الرصيد المتاح': 'Invoice amount exceeds the available balance',
     'حفظ وخصم من الرصيد': 'Save & deduct from balance', 'حذف هذا المصروف': 'Delete this expense', 'إعداد: محمود خضر': 'Prepared by: Mahmoud Khedr',
     'القائمة الرئيسية': 'Main menu', 'إغلاق القائمة': 'Close menu', 'رجوع': 'Back', 'اكتب جزء من اسمك…': 'Type part of your name…', 'القائمة': 'Menu', 'تحديث': 'Refresh',
