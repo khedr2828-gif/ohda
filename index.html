@@ -90,6 +90,7 @@ header.bar{display:flex;align-items:center;justify-content:space-between;gap:12p
 header.bar h1{margin:0;font-size:20px;line-height:28px;text-wrap:balance}
 .sub{font-size:13px;color:var(--mut)}
 .sbox{position:relative}
+.need{border-color:var(--red)!important;box-shadow:0 0 0 3px rgba(184,32,42,.18)!important}
 .permgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px 12px;margin:4px 0 8px}
 .permgrid label{display:flex;align-items:center;gap:8px;min-height:40px;font-size:14px;cursor:pointer}
 .permgrid input{width:18px;height:18px}
@@ -949,6 +950,15 @@ $('partsList').addEventListener('click', async (ev) => {
   S.parts.splice(+b.dataset.delpart, 1);
   if (S.parts.length) { await applyParts(); updateForm(); }
 });
+// تعليم الخانات الناقصة بعد القراءة والانتقال لأول خانة منها
+function markMissing() {
+  const req = [['fVendor', 'اسم المورد'], ['fNet', 'المبلغ قبل الضريبة'], ['fDate', 'تاريخ الفاتورة']];
+  const miss = req.filter(([id]) => !String($(id).value || '').trim() || (id === 'fNet' && !(num($(id).value) > 0)));
+  req.forEach(([id]) => $(id).classList.remove('need'));
+  miss.forEach(([id]) => { const el = $(id); el.classList.add('need'); el.addEventListener('input', () => el.classList.remove('need'), { once: true }); });
+  if (miss.length) { const el = $(miss[0][0]); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => el.focus({ preventScroll: true }), 400); }
+  return miss.map(x => x[1]);
+}
 async function readNow() {
   const st = $('qrStatus');
   if (!S.image) return;
@@ -961,6 +971,7 @@ async function readNow() {
       if (seq !== S.readSeq || img !== S.image) return;
       st.innerHTML = `<div class="note warn">${esc(err.message)}</div><button type="button" class="btn sec" id="reRead" style="margin-top:8px">↻ إعادة القراءة</button>`;
       $('reRead').addEventListener('click', readNow);
+      if (seq === S.readSeq && img === S.image && S.kind !== 'br') { showSummary(false); markMissing(); }
     }
     // صورة جديدة اتختارت أو الفورم اتقفل أثناء القراءة: تجاهل النتيجة القديمة
     if (seq !== S.readSeq || img !== S.image) return;
@@ -983,9 +994,9 @@ async function readNow() {
       if (d.tax !== null) $('fTax').value = Number(d.tax).toFixed(2);
       S.source = 'قراءة تلقائية';
       const got = d.vendor && d.net !== null;
-      note(st, got ? 'ok' : 'warn', got ? 'تمت قراءة الفاتورة ✓ راجع البيانات واكتب البيان واختار البند' : 'تمت قراءة جزء من الفاتورة — أكمل الباقي يدوياً');
       showSummary(got);
-      $('fDesc').focus();
+      if (got) { note(st, 'ok', 'تمت قراءة الفاتورة ✓ راجع البيانات واكتب البيان واختار البند'); $('fDesc').focus(); }
+      else { const ms = markMissing(); note(st, 'warn', 'اتقرا جزء من الفاتورة بس — اكتب الناقص في الخانات المعلّمة بالأحمر' + (ms.length ? ': ' + ms.join('، ') : '')); }
     } else if (rd && !rd.enabled) {
       note(st, 'warn', 'القراءة التلقائية غير مفعّلة حالياً — تم إرفاق الصورة، أدخل البيانات يدوياً');
       $('fVendor').focus();
@@ -2837,7 +2848,7 @@ boot();
     '↻ إعادة القراءة': '↻ Read again', 'الفرع المقروء «': 'The detected branch «', '» مش في فروعك — اختاره من القائمة': '» is not in your branches — pick it from the list',
     'قراءة تلقائية': 'Auto-read', 'تمت قراءة التاريخ والفرع والمبلغ ✓ راجعها واحفظ': 'Date, branch and amount were read ✓ review and save',
     'تمت قراءة جزء من البيانات — أكمل الباقي يدوياً': 'Part of the data was read — complete the rest manually', 'تمت قراءة الفاتورة ✓ راجع البيانات واكتب البيان واختار البند': 'Invoice read ✓ review the data, add a description and choose a category',
-    'تمت قراءة جزء من الفاتورة — أكمل الباقي يدوياً': 'Part of the invoice was read — complete the rest manually',
+    'اتقرا جزء من الفاتورة بس — اكتب الناقص في الخانات المعلّمة بالأحمر': 'Only part of the invoice was read — fill in the fields marked in red', 'اسم المورد': 'Supplier name', 'المبلغ قبل الضريبة': 'Amount before VAT', 'تمت قراءة جزء من الفاتورة — أكمل الباقي يدوياً': 'Part of the invoice was read — complete the rest manually',
     'القراءة التلقائية غير مفعّلة حالياً — تم إرفاق الصورة، أدخل البيانات يدوياً': 'Auto-read is currently off — image attached, enter the data manually',
     'جارٍ الدخول': 'Signing in', 'رصيد الدفتر محدّث في': 'Ledger balance updated on', 'كل مصروفات الموظفين': 'All employees’ expenses', 'مصروفات الموظفين التابعين لي': 'Expenses of my team',
     'طلب اعتماد (': 'Approval request (', 'بانتظار قرارك)': 'awaiting your decision)', 'الطلبات (': 'Requests (', 'تمت تصفيتها': 'Settled', 'لا توجد مصروفات هنا': 'No expenses here',
