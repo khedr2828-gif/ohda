@@ -539,10 +539,10 @@ body.dark .balance{background:#0B5A41}
       <div id="suggWrap" class="hidden"><div class="sub" style="margin-top:8px">بيانات سابقة لنفس المورد — اضغط لاستخدامها</div><div class="chips" id="sugg"></div></div>
       <label class="f" for="fCat" style="color:var(--ink);font-weight:700;font-size:15px">نوع المصروف (البند) <span class="invOnly" style="color:var(--red)">*</span></label>
       <select id="fCat"></select>
-      <label class="f" for="fBranch">الفرع</label>
+      <div id="brBox"><label class="f" for="fBranch">الفرع</label>
       <input id="fBrQ" type="search" placeholder="ابحث عن الفرع…" autocomplete="off" aria-label="بحث عن فرع" style="margin-bottom:6px">
       <select id="fBranch"></select>
-      <div id="brHint"></div>
+      <div id="brHint"></div></div>
       <div class="impact">
         <div><span class="muted">الرصيد الحالي</span><span id="iBal"></span></div>
         <div><span class="muted">قيمة المصروف</span><span id="iAmt" style="color:#FF9B8F;direction:ltr"></span></div>
@@ -1247,6 +1247,20 @@ function showSummary(on) {
   $('editInv').addEventListener('click', () => showSummary(false));
 }
 
+// السائق والفني مالهمش فرع: خانة الفرع وتبويب مصروفات الفرع بيختفوا
+const NO_BR_JOBS = ['سائق', 'فني'];
+function noBranchJob() {
+  const x = S.editing;
+  const j = x && isAdmin() ? jobOfUser(x.username) : (S.me && S.me.user && S.me.user.job);
+  return NO_BR_JOBS.includes(String(j || '').trim());
+}
+function applyNoBranch() {
+  const nb = noBranchJob();
+  $('brBox').classList.toggle('hidden', nb);
+  const t = $('kindTabs').querySelector('[data-kind="br"]'); if (t) t.classList.toggle('hidden', nb);
+  if (nb) { $('fBranch').value = ''; $('fBranch').dataset.v = ''; $('fBrQ').value = ''; }
+  return nb;
+}
 function openForm(x) {
   S.editing = x; S.image = null; S.parts = []; renderParts(); S.source = x ? 'تعديل' : 'يدوي';
   $('formTitle').textContent = x ? 'تصحيح مصروف ' + x.id : 'مصروف جديد';
@@ -1263,6 +1277,7 @@ function openForm(x) {
   $('fDesc').value = x ? x.desc : '';
   fillCats(x ? x.cat : '', x && isAdmin() ? jobOfUser(x.username) : null);
   fillBranches(x ? x.branch : '');
+  applyNoBranch();
   $('fUpTo').value = x ? (x.upTo || '') : '';
   $('fFrom').value = x ? (x.fromDate || '') : '';
   S.brTypes = [];
@@ -1406,7 +1421,7 @@ $('expForm').addEventListener('submit', async (ev) => {
   const b = $('saveBtn');
   const expense = {
     invDate: $('fDate').value, vendor: $('fVendor').value, vat: $('fVat').value.trim(), invNo: $('fInvNo').value.trim(),
-    net: num($('fNet').value), tax: num($('fTax').value), desc: $('fDesc').value, branch: $('fBranch').value, source: S.source, cat: $('fCat').value,
+    net: num($('fNet').value), tax: num($('fTax').value), desc: $('fDesc').value, branch: noBranchJob() ? '' : $('fBranch').value, source: S.source, cat: $('fCat').value,
     kind: S.kind === 'br' ? 'مصروفات فرع' : 'فاتورة', upTo: $('fUpTo').value
   };
   if (S.kind === 'br') {
