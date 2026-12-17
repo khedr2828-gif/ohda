@@ -87,11 +87,15 @@
 - شجرة الحسابات الافتراضية `DEFAULT_COA`، ربط البنود بالحسابات `DEF_CAT_ACC`، وحساب العهدة لكل منطقة `DEF_REG_ACC` (القصيم 121178، الرياض 121179).
 - الجلسة تُحفظ في `localStorage` بالمفتاح `ohda_token`.
 
-### الخادم (خارج هذا المستودع)
+### الخادم (Google Apps Script)
 - الخادم Google Apps Script منشور كـ Web App، ورابطه في الثابت `API_URL`.
 - كل الاتصال عبر الدالة `api(action, data)`: طلب POST بنص JSON فيه `action` و`token`، والرد `{ok, data, error}`.
 - الأوامر المستخدمة حالياً: login، register، me، regList، setEmp، addExpense، updateExpense، deleteExpense، expImage، readInvoice، exportData، markPosted، reimburse، syncBalances، requestTopup، topupAction، topAttach، reqAdd، reqAttach، reqList، reqDecide، approve، teamData، adminData، cfgSet، subSave، addBranch، setMyBranches، setSupBranches، setExpAcc، setMyEmail، changePhone، changePin، deptRename، deptDel.
-- **كود Apps Script غير موجود في المستودع.** أي ميزة تحتاج أمراً جديداً أو تغيير أمر موجود: اكتب كود الخادم المطلوب كاملاً في ملف منفصل داخل المستودع (مثلاً `apps-script/`)، ونبّه أن نسخه في محرر Apps Script ثم **نشر نسخة جديدة (Deploy → New version)** خطوة يدوية.
+- **`apps-script/Code.gs` هو نسخة كاملة من كود الخادم المنشور** (متزامنة مع محرر Apps Script). اقرأه قبل أي تعديل في الخادم.
+- الخادم أحياناً يتعدّل مباشرة من محرر Apps Script (من محادثة Claude أخرى)، وبعدها يُحدَّث `apps-script/Code.gs` في المستودع. لذلك **اسحب آخر نسخة من المستودع قبل أي تعديل**، ولا تعتمد على نسخة قديمة عندك.
+- أي تعديل في الخادم: عدّل `apps-script/Code.gs` نفسه، ونبّه أن نسخه في محرر Apps Script ثم **نشر نسخة جديدة (Deploy → Manage deployments → تعديل → الإصدار الجديد)** خطوة يدوية.
+- الملفات `apps-script/readInvoice.gs` و`apps-script/updateExpense.gs` مقتطفات قديمة للتركيب — المرجع هو `Code.gs`.
+- مفتاح Gemini ورابط الدفتر في **Script Properties** (`GEMINI_KEY`، `LEDGER_URL`، `GEMINI_MODELS`، `ROOT_FOLDER_ID`) — لا تكتب أي مفتاح في الكود.
 - إذا كان `API_URL` فارغاً يعمل التطبيق في **وضع تجريبي** (`DEMO` / `Demo.call`) ببيانات وهمية. حافظ على هذا الوضع يعمل عند إضافة أي أمر جديد.
 
 ### تنبيهات
