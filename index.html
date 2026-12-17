@@ -2244,7 +2244,7 @@ function carKind(x) {
   if (/بنشر|كفر|إطار|اطار|بنشرجي/.test(t)) return 'بنشر';
   if (/غيار زيت|تغيير زيت|زيوت|زيت (ال)?سيار|زيت محرك|مشحم/.test(t) || String(x.acc || '') === '3108') return 'تغيير زيت';
   if (/غسيل|مغسل/.test(t)) return 'غسيل';
-  if (/فحص (ال)?بلدي|فحص (ال)?دوري|الفحص الدوري|الفحص الفني|فحص (ال)?سيار|فحص المركب/.test(t)) return 'فحص البلدية';
+  if (/فحص (ال)?بلدي|بلدي[ةه]? .{0,15}فحص/.test(t)) return 'فحص البلدية';
   return '';
 }
 function carDesc(x, owner) {
@@ -2252,7 +2252,9 @@ function carDesc(x, owner) {
   const m = String(x.invDate || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
   const d = m ? `${+m[3]}-${+m[2]}-${m[1]}` : String(x.invDate || '');
   const inv = String(x.invNo || '').trim(), v = String(x.vendor || '').trim();
-  return `قيمة ${k} لسيارة ${supName(owner || x.empName || '')}${inv ? ' بفاتورة رقم ' + inv : ''}${v ? ' من ' + v : ''}${d ? ' بتاريخ ' + d : ''}`.replace(/\s+/g, ' ').trim();
+  // فحص البلدية: من غير «لسيارة [الاسم]»
+  const who = k === 'فحص البلدية' ? '' : ` لسيارة ${supName(owner || x.empName || '')}`;
+  return `قيمة ${k}${who}${inv ? ' بفاتورة رقم ' + inv : ''}${v ? ' من ' + v : ''}${d ? ' بتاريخ ' + d : ''}`.replace(/\s+/g, ' ').trim();
 }
 async function settleXlsxBuild(sel, name, user, fileName) {
   await loadScript(EXCELJS_URL);
