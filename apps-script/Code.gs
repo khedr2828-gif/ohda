@@ -187,14 +187,20 @@ const GEMINI_MODELS = (PROPS_.getProperty('GEMINI_MODELS') || 'gemini-flash-lite
   .split(',').map(x => x.trim()).filter(Boolean);
 
 // إعدادات التفكير حسب نوع الموديل: 2.5 ← thinkingBudget = 0 (إيقاف)، 2.0 ← لا شيء، 3 وما بعده والأسماء latest ← thinkingLevel = low
+// THINK_: إعداد تفكير مؤقت لطلب معيّن (القراءة التانية) — غير كده بيتحدد حسب الموديل
+let THINK_ = null;
 function thinkingFor_(model) {
+  if (THINK_) return THINK_;
   if (/gemini-2\.5/.test(model)) return { thinkingBudget: 0 };
   if (/gemini-2\.0|gemini-1\./.test(model)) return null;
+  // الموديلات الـ lite: أقل تفكير = أسرع بكتير (حوالي ثانية) ودقتها كفاية لبيانات الفاتورة
+  if (/lite/.test(model)) return { thinkingLevel: 'minimal' };
   return { thinkingLevel: 'low' };
 }
 
 function geminiReq_(model, m, prompt, schema, plain) {
-  const gen = { responseMimeType: 'application/json', temperature: 0, maxOutputTokens: 4096 };
+  // الرد JSON صغير (~150 توكن): الحد 512 بيوقف الموديل بسرعة لو دخل في تكرار لا نهائي (\t\t\t…)
+  const gen = { responseMimeType: 'application/json', temperature: 0, maxOutputTokens: 512 };
   if (!plain) {
     if (schema) gen.responseSchema = schema;
     const th = thinkingFor_(model); if (th) gen.thinkingConfig = th;
@@ -211,10 +217,19 @@ function geminiParse_(res) {
   const j = JSON.parse(res.getContentText());
   const parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
   const clean = parts.map(p => p.thought ? '' : (p.text || '')).join('').replace(/^```(json)?/i, '').replace(/```\s*$/, '').trim();
-  return JSON.parse(clean);
+  try { return JSON.parse(clean); } catch (e) { }
+  // رد مقطوع أو فيه تكرار (\t\t\t…): نشيل التكرار ونطلّع كل حقل لوحده
+  const s = clean.replace(/(\\[tnr]|[\t\n\r])+/g, ' ');
+  const o = {}; let n = 0;
+  s.replace(/"(\w+)"\s*:\s*(null|-?\d+(?:\.\d+)?|"((?:[^"\\]|\\.)*)"?)/g, (all, k, v, str) => {
+    o[k] = v === 'null' ? null : (str !== undefined ? str.replace(/\\(.)/g, '$1').trim() : Number(v)); n++; return all;
+  });
+  if (!n) throw new Error('json');
+  return o;
 }
 
-function geminiJson_(m, prompt, schema) {
+function geminiJson_(m, prompt, schema, models) {
+  const LIST = models || GEMINI_MODELS;
   let lastErr = '';
   const dead = {}, plain = {};
   // يجرب قائمة موديلات مع بعض في نفس الوقت، ويرجّع أول نتيجة سليمة حسب ترتيب الأولوية
@@ -232,9 +247,9 @@ function geminiJson_(m, prompt, schema) {
     }
     return null;
   };
-  for (let round = 0; round < 3; round++) {
-    if (round) Utilities.sleep(1000 * round);
-    const alive = GEMINI_MODELS.filter(md => !dead[md]);
+  for (let round = 0; round < 2; round++) {
+    if (round) Utilities.sleep(700);
+    const alive = LIST.filter(md => !dead[md]);
     if (!alive.length) break;
     // الموديل الأساسي لوحده الأول (أرخص في الحصة)
     const first = alive[0], wasPlain = !!plain[first];
@@ -243,7 +258,7 @@ function geminiJson_(m, prompt, schema) {
     if (!out && !wasPlain && plain[first] && !dead[first]) out = tryModels([first]);
     if (out) return out;
     // ولو فشل: باقي الموديلات كلها مع بعض في نفس اللحظة
-    const rest = GEMINI_MODELS.filter(md => md !== first && !dead[md]);
+    const rest = LIST.filter(md => md !== first && !dead[md]);
     if (rest.length) { out = tryModels(rest); if (out) return out; }
   }
   throw new Error('خدمة القراءة مشغولة الآن (' + lastErr + ') — اضغط «إعادة القراءة» بعد قليل أو أدخل البيانات يدوياً');
@@ -273,12 +288,26 @@ function readBranch_(m) {
   } };
 }
 
+// اسم المورد بس: Gemini أحياناً بيرجّع كل نص الفاتورة جوه خانة المورد — ناخد أول جزء ونقصّه لـ 60 حرف
+function cleanVendor_(v) {
+  let s = String(v || '').replace(/\r/g, '');
+  s = s.split(/```|[{}\n]/)[0];
+  s = s.split(/\s(?:total|net|vat)\s*:|\s(?:المجموع|الإجمالي|الاجمالي|العنوان|جوال|هاتف|الفاتورة|سند|التاريخ|تاريخ|الرقم|رقم)(?=\s|:|$)/i)[0];
+  s = s.replace(/\s+/g, ' ').trim();
+  if (s.length > 60) { const cut = s.slice(0, 60); const sp = cut.lastIndexOf(' '); s = (sp > 20 ? cut.slice(0, sp) : cut).trim(); }
+  if ((s.match(/\d/g) || []).length > 6) s = s.replace(/[\d\s\-+()]{7,}.*/, '').trim();
+  return s;
+}
+
 function readInvoice_(r) {
   auth_(r);
   if (!GEMINI_KEY || cfg_().readOn === false) return { enabled: false };
   const m = String(r.image || '').match(/^data:(image\/[a-z+]+);base64,(.+)$/);
   if (!m) throw new Error('لا توجد صورة');
   if (r.kind === 'br') return readBranch_(m);
+  return readInvoiceData_(m);
+}
+function readInvoiceData_(m) {
   const schema = { type: 'OBJECT', properties: {
     date: STR_, invoice_no: STR_, vendor: STR_, vat_number: STR_, net: NUM_, vat: NUM_, total: NUM_
   } };
@@ -287,14 +316,25 @@ function readInvoice_(r) {
     '{"date":"YYYY-MM-DD","invoice_no":"","vendor":"","vat_number":"","net":0,"vat":0,"total":0}. ' +
     'القواعد: حوّل الأرقام العربية الهندية إلى أرقام إنجليزية. vat_number أرقام فقط. net = المبلغ قبل الضريبة، vat = قيمة الضريبة، total = الإجمالي بعد الضريبة. ' +
     'إذا لم تُذكر الضريبة في الفاتورة اجعل vat = 0 و net = total. لا تخمّن: أي قيمة غير موجودة أو غير مقروءة اجعلها null. ' +
-    'لا تقرأ أصناف الفاتورة — البيان والبند يدخلهم الموظف بنفسه.';
-  const d = geminiJson_(m, prompt, schema);
+    'لا تقرأ أصناف الفاتورة — البيان والبند يدخلهم الموظف بنفسه. ' +
+    'vendor = اسم المورد أو المحل فقط في سطر واحد بحد أقصى 60 حرف، بدون عنوان أو جوال أو أرقام أو أي نص آخر من الفاتورة.';
+  let d = geminiJson_(m, prompt, schema);
+  // القراءة ناقصة (من غير مورد أو مبلغ)؟ نعيدها مرة على نفس الموديل السريع بتفكير أعلى شوية ونكمّل الناقص بس
+  // (الموديل الكبير بطيء وغالباً بيرد «مشغول» 503 — بقى احتياطي بس لو السريع واقع)
+  const weak = x => !x || !cleanVendor_(x.vendor) || x.total === null || x.total === undefined || x.total === 0;
+  if (weak(d)) {
+    try {
+      THINK_ = { thinkingLevel: 'low' };
+      let d2; try { d2 = geminiJson_(m, prompt, schema, GEMINI_MODELS); } finally { THINK_ = null; }
+      if (d2) { const o = Object.assign({}, d || {}); Object.keys(d2).forEach(k => { const v = o[k]; if ((v === null || v === undefined || v === '' || (k === 'vendor' && !cleanVendor_(v)) || (k === 'total' && v === 0)) && d2[k] !== null && d2[k] !== undefined && d2[k] !== '') o[k] = d2[k]; }); d = o; }
+    } catch (e) { }
+  }
   const ar = v => String(v).replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c));
   const n = v => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? null : round_(Number(v));
   const out = {
     date: /^\d{4}-\d{2}-\d{2}$/.test(d.date || '') ? d.date : '',
     invNo: d.invoice_no ? ar(d.invoice_no).trim() : '',
-    vendor: d.vendor ? String(d.vendor).trim() : '',
+    vendor: cleanVendor_(d.vendor),
     vat: d.vat_number ? ar(d.vat_number).replace(/\D/g, '') : '',
     net: n(d.net), tax: n(d.vat), total: n(d.total),
     items: []  // الأصناف مش بتتقري (البيان يدوي) — الحقل فاضي عشان شكل الرد يفضل زي ما هو
@@ -302,6 +342,21 @@ function readInvoice_(r) {
   if (out.net === null && out.total !== null) out.net = round_(out.total - (out.tax || 0));
   if (out.tax === null && out.total !== null && out.net !== null) out.tax = round_(out.total - out.net);
   return { enabled: true, data: out };
+}
+
+// قياس سرعة قراءة الفواتير (للتجربة من المحرر فقط — ما بيكتبش أي حاجة)
+function benchRead() {
+  const rows = readTable_(SH_EXP, EXP_K).rows.filter(x => x.kind !== 'مصروفات فرع' && /[-\w]{25,}/.test(String(x.image || ''))).slice(-8);
+  let tot = 0;
+  rows.forEach(x => {
+    const blob = DriveApp.getFileById(String(x.image).match(/[-\w]{25,}/)[0]).getBlob();
+    const m = [null, blob.getContentType() || 'image/jpeg', Utilities.base64Encode(blob.getBytes())];
+    const t = Date.now(); let o;
+    try { o = JSON.stringify(readInvoiceData_(m).data); } catch (e) { o = 'ERR ' + e.message; }
+    const ms = Date.now() - t; tot += ms;
+    Logger.log(x.id + ' [' + x.vendor + ' | ' + x.total + '] ' + ms + 'ms → ' + o.slice(0, 200));
+  });
+  Logger.log('متوسط: ' + Math.round(tot / rows.length) + 'ms');
 }
 
 // شغّلها من المحرر: بتطلب صلاحية الاتصال بـ Gemini وبتجرب المفتاح على كل موديل في القايمة.
@@ -674,7 +729,7 @@ function requestTopup_(r) {
   const balance = balanceOf_(u);
   const no = 'T-' + ('0000' + nextNo).slice(-4);
   const urg = ['عاجل', 'عادي'].indexOf(String(r.urgency)) !== -1 ? String(r.urgency) : 'عادي';
-  const attach = r.image ? saveImage_(r.image, no) : '';
+  const attach = r.image ? saveImage_(r.image, no, u) : '';
   ensureHeader_(sh, TOP_H);
   sh.appendRow([no, new Date(), u.name, u.username, amount, reason, balance, 'جديد', '', '', urg, attach]);
   return { no: no };
@@ -738,7 +793,7 @@ function addExpenseRoute_(r) {
   const u = auth_(r);
   const e = validate_(r.expense || {});
   if (e.kind === 'مصروفات فرع' && !r.image) throw new Error('مصروفات الفرع لازم يكون معاها مرفق (صورة الكشف أو الإيصالات)');
-  const file = r.image ? saveImageFile_(r.image, 'مؤقت-' + u.username + '-' + Date.now()) : null;
+  const file = r.image ? saveImageFile_(r.image, 'مؤقت-' + u.username + '-' + Date.now(), u) : null;
   let res;
   try { res = withLock_(() => addExpense_(r, file ? file.getUrl() : '')); }
   catch (err) { if (file) { try { file.setTrashed(true); } catch (e2) { } } throw err; }
@@ -757,7 +812,7 @@ function addExpense_(r, imageUrl) {
   const delIds = delSh && delSh.getLastRow() > 1 ? delSh.getRange(2, 1, delSh.getLastRow() - 1, 1).getValues().map(v => v[0]) : [];
   const nextNo = t.rows.map(x => x.id).concat(delIds).reduce((m, x) => Math.max(m, parseInt(String(x).replace(/\D/g, ''), 10) || 0), 0) + 1;
   const id = 'EXP-' + ('00000' + nextNo).slice(-5);
-  const image = imageUrl !== undefined ? imageUrl : (r.image ? saveImage_(r.image, id) : '');
+  const image = imageUrl !== undefined ? imageUrl : (r.image ? saveImage_(r.image, id, u) : '');
   const now = new Date();
   const row = {
     id: id, createdAt: now, username: u.username, empName: u.name,
@@ -790,7 +845,7 @@ function updateExpense_(r) {
   row.invNo = e.invNo; row.kind = e.kind; row.upTo = e.upTo; row.fromDate = e.fromDate; row.cat = e.cat;
   ensureExpHeader_(t.sh);
   row.updatedAt = new Date();
-  if (r.image) row.image = saveImage_(r.image, row.id + '-تعديل');
+  if (r.image) row.image = saveImage_(r.image, row.id + '-تعديل', { username: row.username, name: row.empName });
   t.sh.getRange(row._row, 1, 1, EXP_K.length).setValues([EXP_K.map(k => row[k])]);
   return { id: row.id };
 }
@@ -917,7 +972,7 @@ function markPosted_(r) {
   const out = rows.sort((a, b) => fmtDate_(a.invDate).localeCompare(fmtDate_(b.invDate))).map((x, i) => {
     const e = cleanExp_(x);
     const ref = e.invNo || (e.kind === 'مصروفات فرع' ? 'قيد آلي' : e.id);
-    const desc = e.desc + (e.kind !== 'مصروفات فرع' && e.vendor ? ' — ' + e.vendor : '');
+    const desc = e.kind === 'مصروفات فرع' ? (e.desc || 'مصروفات الفرع' + (e.branch ? ' ' + e.branch : '')) : [e.desc || e.cat, e.vendor].filter(Boolean).join(' — ');
     return [start + i, e.invDate, ref, desc, e.empName, '', '', e.total,
       no, e.id, e.branch, e.vendor, e.vat, e.net, e.tax, e.kind, e.image, now, admin.name];
   });
@@ -951,7 +1006,7 @@ function filterExp_(r) {
 function validate_(e) {
   const out = {
     invDate: String(e.invDate || '').slice(0, 10),
-    vendor: String(e.vendor || '').trim(),
+    vendor: String(e.vendor || '').replace(/\s+/g, ' ').trim().slice(0, 80),
     vat: String(e.vat || '').replace(/\s/g, ''),
     net: round_(num_(e.net)),
     tax: round_(num_(e.tax)),
@@ -972,7 +1027,6 @@ function validate_(e) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(out.invDate)) throw new Error('تاريخ الفاتورة غير صحيح');
   if (!out.vendor) throw new Error('اكتب اسم المورد');
   if (out.total <= 0) throw new Error('المبلغ غير صحيح');
-  if (!out.desc) throw new Error('اكتب البيان');
   if (out.kind !== 'مصروفات فرع' && !out.cat) throw new Error('اختار البند (نوع المصروف)');
   if (out.vat && !/^3\d{13}3$/.test(out.vat)) throw new Error('الرقم الضريبي لازم يكون 15 رقم ويبدأ وينتهي بـ 3');
   return out;
@@ -997,16 +1051,80 @@ function checkDuplicate_(rows, e, exceptId, owner) {
   if (dup) throw new Error('فاتورة رقم ' + e.invNo + ' من نفس المورد مسجلة من قبل برقم ' + dup.id + ' باسم ' + dup.empName);
 }
 
-// بيحفظ الصورة في فولدر الفواتير ويرجّع الملف (أو null لو الصورة مش صالحة)
-function saveImageFile_(dataUrl, name) {
+// بيحفظ الصورة في فولدر الموظف جوه «مصروفات العهدة» ويرجّع الملف (أو null لو الصورة مش صالحة)
+// owner: الموظف صاحب المصروف/الطلب ({username, name}) — لو مش موجود بتتحفظ في الفولدر الرئيسي
+function saveImageFile_(dataUrl, name, owner) {
   const m = String(dataUrl).match(/^data:(image\/[a-z+]+);base64,(.+)$/);
   if (!m) return null;
   const blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], name + '.jpg');
-  return getFolder_().createFile(blob);
+  let folder;
+  try { folder = owner && owner.username ? empFolder_(owner) : rootFolder_(); } catch (e) { folder = getFolder_(); }
+  return folder.createFile(blob);
 }
-function saveImage_(dataUrl, name) {
-  const f = saveImageFile_(dataUrl, name);
+function saveImage_(dataUrl, name, owner) {
+  const f = saveImageFile_(dataUrl, name, owner);
   return f ? f.getUrl() : '';
+}
+
+// الفولدر الرئيسي «مصروفات العهدة» على جوجل درايف
+const ROOT_FOLDER_NAME = 'مصروفات العهدة';
+function rootFolder_() {
+  const id = PROPS_.getProperty('ROOT_FOLDER_ID');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) { } }
+  const it = DriveApp.getRootFolder().getFoldersByName(ROOT_FOLDER_NAME);
+  const f = it.hasNext() ? it.next() : DriveApp.createFolder(ROOT_FOLDER_NAME);
+  PROPS_.setProperty('ROOT_FOLDER_ID', f.getId());
+  return f;
+}
+// فولدر باسم الموظف — مربوط بالـ username عشان لو الاسم اتغيّر يفضل نفس الفولدر (وبيتغيّر اسمه)
+function empFolder_(owner) {
+  const key = String(owner.username || '').toLowerCase().trim();
+  const name = String(owner.name || owner.username || 'بدون اسم').replace(/[\\/]/g, '-').trim();
+  let map = {};
+  try { map = JSON.parse(PROPS_.getProperty('EMP_FOLDERS') || '{}'); } catch (e) { map = {}; }
+  if (map[key]) {
+    try { const f = DriveApp.getFolderById(map[key]); if (!f.isTrashed()) { if (f.getName() !== name) f.setName(name); return f; } } catch (e) { }
+  }
+  const root = rootFolder_();
+  const it = root.getFoldersByName(name);
+  const f = it.hasNext() ? it.next() : root.createFolder(name);
+  map[key] = f.getId();
+  PROPS_.setProperty('EMP_FOLDERS', JSON.stringify(map));
+  return f;
+}
+// شغّلها من المحرر: بتنقل الصور القديمة (فواتير، محذوفة، طلبات تعزيز، طلبات اعتماد) لفولدر صاحبها.
+// نقل بس — الملف نفسه والرابط بتاعه ما بيتغيّروش. لو الوقت خلص شغّلها تاني وهتكمّل من مكان ما وقفت.
+function moveOldImages() {
+  const t0 = Date.now();
+  const emps = {}; readTable_(SH_EMP, EMP_K).rows.forEach(x => { const k = String(x.username || '').toLowerCase().trim(); if (k) emps[k] = x; });
+  const items = [];
+  const add = (url, username, name) => { const m = String(url || '').match(/[-\w]{25,}/); const k = String(username || '').toLowerCase().trim(); if (m && k) items.push({ id: m[0], username: k, name: (emps[k] && emps[k].name) || name || k }); };
+  const tbl = (sh, keys, img) => { try { readTable_(sh, keys).rows.forEach(x => add(x[img], x.username, x.empName || x.name)); } catch (e) { Logger.log('تخطّي ' + sh + ': ' + e.message); } };
+  tbl(SH_EXP, EXP_K, 'image');
+  if (typeof SH_DEL !== 'undefined' && typeof DEL_K !== 'undefined') tbl(SH_DEL, DEL_K, 'image');
+  tbl(SH_TOP, TOP_K, 'attach');
+  if (typeof SH_REQ !== 'undefined' && typeof REQ_K !== 'undefined') tbl(SH_REQ, REQ_K, 'attach');
+  let moved = 0, already = 0, failed = 0, done = true;
+  const fCache = {};
+  for (const it of items) {
+    if (Date.now() - t0 > 300000) { done = false; break; }
+    try {
+      const folder = fCache[it.username] || (fCache[it.username] = empFolder_({ username: it.username, name: it.name }));
+      const file = DriveApp.getFileById(it.id);
+      const ps = file.getParents(); let inside = false;
+      while (ps.hasNext()) { if (ps.next().getId() === folder.getId()) { inside = true; break; } }
+      if (inside) { already++; continue; }
+      file.moveTo(folder); moved++;
+    } catch (e) { failed++; Logger.log('فشل ' + it.id + ' (' + it.username + '): ' + e.message); }
+  }
+  Logger.log('ملفات: ' + items.length + ' — اتنقل: ' + moved + ' — كان في مكانه: ' + already + ' — فشل: ' + failed + (done ? ' — خلص ✓' : ' — الوقت خلص، شغّلها تاني'));
+}
+
+// شغّلها مرة من المحرر: بتعمل «مصروفات العهدة» وجواه فولدر لكل موظف
+function setupEmpFolders() {
+  const rows = readTable_(SH_EMP, EMP_K).rows.filter(x => String(x.username || '').trim() && String(x.name || '').trim());
+  rows.forEach(x => empFolder_(x));
+  Logger.log('الفولدر: ' + rootFolder_().getUrl() + ' — عدد فولدرات الموظفين: ' + rows.length);
 }
 
 function getFolder_() {
@@ -1472,7 +1590,7 @@ function reqAdd_(r) {
   const sh = reqSheet_();
   const rows = reqRows_();
   const no = 'REQ-' + ('0000' + (rows.reduce((m, x) => Math.max(m, parseInt(String(x.no).replace(/\D/g, ''), 10) || 0), 0) + 1)).slice(-4);
-  const attach = r.image ? saveImage_(r.image, no) : '';
+  const attach = r.image ? saveImage_(r.image, no, u) : '';
   sh.appendRow([no, new Date(), u.username, u.name, jobOf_(u, null), subject, details, amount || '', attach, RQ_WAIT, '', '', '']);
   const ops = opsUsers_();
   let mailed = 0;
