@@ -2237,13 +2237,14 @@ function sysBranch(name) {
   const k2 = brKey2(n), pre = list.filter(x => k2.length > 2 && (brKey2(x).startsWith(k2) || k2.startsWith(brKey2(x))));
   return list.find(x => brKey(x) === brKey(n)) || list.find(x => brKey2(x) === k2) || (pre.length === 1 ? pre[0] : n);
 }
-// مصروفات السيارة (بنشر / زيت / غسيل) لأي موظف: من غير فرع، والبيان «قيمة [المصروف] لسيارة [الموظف] بفاتورة رقم … من … بتاريخ …»
+// مصروفات السيارة (بنشر / زيت / غسيل / فحص البلدية) لأي موظف: من غير فرع، والبيان «قيمة [المصروف] لسيارة [الموظف] بفاتورة رقم … من … بتاريخ …»
 function carKind(x) {
   if (!x || x.kind === 'مصروفات فرع') return '';
   const t = [x.desc, x.vendor, x.cat].map(v => String(v || '')).join(' ');
   if (/بنشر|كفر|إطار|اطار|بنشرجي/.test(t)) return 'بنشر';
   if (/غيار زيت|تغيير زيت|زيوت|زيت (ال)?سيار|زيت محرك|مشحم/.test(t) || String(x.acc || '') === '3108') return 'تغيير زيت';
   if (/غسيل|مغسل/.test(t)) return 'غسيل';
+  if (/فحص (ال)?بلدي|فحص (ال)?دوري|الفحص الدوري|الفحص الفني|فحص (ال)?سيار|فحص المركب/.test(t)) return 'فحص البلدية';
   return '';
 }
 function carDesc(x, owner) {
