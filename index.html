@@ -2164,7 +2164,7 @@ function buildSettlePages() {
     const pageTotal = r2(pg.reduce((a, r) => a + num(r.total), 0));
     const body = Array.from({ length: ROWS_PER_PAGE }, (_, k) => {
       const r = pg[k]; const n = pi * ROWS_PER_PAGE + k + 1;
-      return r ? `<tr><td class="no">${n}</td><td class="desc">${esc(r.desc)}${r.vendor && r.kind !== 'مصروفات فرع' ? ' — ' + esc(r.vendor) : ''}</td><td>${esc(r.branch || '')}</td><td dir="ltr">${esc(r.invNo || (r.kind === 'مصروفات فرع' ? 'قيد آلي' : r.id))}</td><td dir="ltr">${fmt(r.total)}</td><td dir="ltr">${esc(fmtD(r.invDate))}</td></tr>`
+      return r ? `<tr><td class="no">${n}</td><td class="desc">${carKind(r) ? esc(carDesc(r, st.name)) : esc(r.desc) + (r.vendor && r.kind !== 'مصروفات فرع' ? ' — ' + esc(r.vendor) : '')}</td><td>${carKind(r) ? '' : esc(r.branch || '')}</td><td dir="ltr">${esc(r.invNo || (r.kind === 'مصروفات فرع' ? 'قيد آلي' : r.id))}</td><td dir="ltr">${fmt(r.total)}</td><td dir="ltr">${esc(fmtD(r.invDate))}</td></tr>`
                : `<tr><td class="no">${n}</td><td></td><td></td><td></td><td></td><td></td></tr>`;
     }).join('');
     return `<div class="page">
@@ -2237,6 +2237,22 @@ function sysBranch(name) {
   const k2 = brKey2(n), pre = list.filter(x => k2.length > 2 && (brKey2(x).startsWith(k2) || k2.startsWith(brKey2(x))));
   return list.find(x => brKey(x) === brKey(n)) || list.find(x => brKey2(x) === k2) || (pre.length === 1 ? pre[0] : n);
 }
+// مصروفات السيارة (بنشر / زيت / غسيل) لأي موظف: من غير فرع، والبيان «قيمة [المصروف] لسيارة [الموظف] بفاتورة رقم … من … بتاريخ …»
+function carKind(x) {
+  if (!x || x.kind === 'مصروفات فرع') return '';
+  const t = [x.desc, x.vendor, x.cat].map(v => String(v || '')).join(' ');
+  if (/بنشر|كفر|إطار|اطار|بنشرجي/.test(t)) return 'بنشر';
+  if (/غيار زيت|تغيير زيت|زيوت|زيت (ال)?سيار|زيت محرك|مشحم/.test(t) || String(x.acc || '') === '3108') return 'تغيير زيت';
+  if (/غسيل|مغسل/.test(t)) return 'غسيل';
+  return '';
+}
+function carDesc(x, owner) {
+  const k = carKind(x); if (!k) return '';
+  const m = String(x.invDate || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const d = m ? `${+m[3]}-${+m[2]}-${m[1]}` : String(x.invDate || '');
+  const inv = String(x.invNo || '').trim(), v = String(x.vendor || '').trim();
+  return `قيمة ${k} لسيارة ${supName(owner || x.empName || '')}${inv ? ' بفاتورة رقم ' + inv : ''}${v ? ' من ' + v : ''}${d ? ' بتاريخ ' + d : ''}`.replace(/\s+/g, ' ').trim();
+}
 async function settleXlsxBuild(sel, name, user, fileName) {
   await loadScript(EXCELJS_URL);
   const isBr = x => x.kind === 'مصروفات فرع';
@@ -2253,6 +2269,7 @@ async function settleXlsxBuild(sel, name, user, fileName) {
   const taxOf = x => isBr(x) ? 0 : r2(num(x.tax));
   const taxSt = x => { const t = taxOf(x), n = num(x.total) - t; return t <= 0 ? 'غير خاضع' : Math.abs(t - r2(n * 0.15)) <= 0.05 ? 'خاضع كلي' : 'خاضع جزئي'; };
   const descOf = x => {
+    if (carKind(x)) return carDesc(x, nm);
     const br = String(x.branch || '').trim();
     if (isBr(x)) return `قيمة مصروفات ${brTxt(br)} بتاريخ ${dmy(x.invDate)}`;
     const inv = String(x.invNo || '').trim();
@@ -2300,7 +2317,7 @@ async function settleXlsxBuild(sel, name, user, fileName) {
       put(r, 1, i + 1, { al: CT, box: true });
       put(r, 2, asDate(x.invDate), { fill: IN, fmt: 'yyyy-mm-dd', box: true });
       put(r, 3, br ? '' : String(x.invNo || ''), { fill: IN, fmt: '@', box: true });
-      put(r, 4, sysBranch(x.branch), { fill: IN, box: true });
+      put(r, 4, carKind(x) ? '' : sysBranch(x.branch), { fill: IN, box: true });
       put(r, 5, br ? '' : String(x.vendor || ''), { fill: IN, box: true });
       put(r, 6, br ? 'مصروفات' : String(x.desc || '').trim(), { fill: IN, box: true });
       put(r, 7, r2(num(x.total)), { fill: IN, fmt: '#,##0.00', al: CT, box: true });
@@ -2329,7 +2346,7 @@ async function settleXlsxBuild(sel, name, user, fileName) {
       put(r, 5, tax, { fill: IN, fmt: '#,##0.00', al: CT, box: true });
       put(r, 6, { formula: `IF(AND(D${r}="",E${r}=""),"",D${r}+E${r})`, result: r2(net + tax) }, { fill: FX, fmt: '#,##0.00', al: CT, box: true });
       put(r, 7, descOf(x), { fill: IN, box: true });
-      put(r, 8, sysBranch(x.branch), { fill: IN, box: true });
+      put(r, 8, carKind(x) ? '' : sysBranch(x.branch), { fill: IN, box: true });
       put(r, 9, '', { fill: IN, box: true });
       put(r, 10, br ? '' : String(x.invNo || ''), { fill: IN, fmt: '@', box: true });
       put(r, 11, asDate(x.invDate), { fill: IN, fmt: 'yyyy-mm-dd', box: true });
