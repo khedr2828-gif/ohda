@@ -524,6 +524,7 @@ body.dark .balance{background:#0B5A41}
       <input id="fVat" inputmode="numeric" dir="ltr" maxlength="15" placeholder="3xxxxxxxxxxxxx3">
       <div id="vatHint"></div>
       </div>
+      <div class="invOnly"><label class="switch hidden" id="retBox" style="margin-top:10px"><span>فاتورة مرتجع <span class="sub" style="font-weight:400">(المبلغ بيتسجل بالسالب ويرجع لرصيدك)</span></span><input type="checkbox" id="fRet"></label></div>
       <div class="two" id="amtRow">
         <div><label class="f" for="fNet" id="lblNet">المبلغ قبل الضريبة</label><input id="fNet" inputmode="decimal" dir="ltr" required></div>
         <div class="invOnly"><label class="f" for="fTax">قيمة الضريبة</label><input id="fTax" inputmode="decimal" dir="ltr"></div>
@@ -691,6 +692,13 @@ body.dark .balance{background:#0B5A41}
           <div style="display:flex;gap:8px;margin-top:10px"><button class="btn" type="button" id="sfSave">حفظ</button><button class="btn sec" type="button" id="sfCancel">إلغاء</button></div>
           <div id="sfErr"></div>
         </div>
+      </div>
+      <div class="card hidden" id="retCard">
+        <h2>صلاحية تسجيل المرتجع</h2>
+        <p class="sub" style="margin:-4px 0 10px">الموظفين المسموح لهم يسجلوا فاتورة مرتجع — المبلغ بيتسجل بالسالب ويرجع لرصيدهم. الأدمن الرئيسي مسموح له دايماً</p>
+        <input type="search" id="retQ" placeholder="ابحث عن موظف…" aria-label="بحث عن موظف" autocomplete="off" style="margin-bottom:8px">
+        <div id="retList" class="permgrid"></div>
+        <button class="btn" type="button" id="retSave" style="margin-top:8px">حفظ صلاحية المرتجع</button>
       </div>
       <div class="card">
         <h2>الأقسام</h2>
@@ -1278,6 +1286,11 @@ function openForm(x) {
   fillCats(x ? x.cat : '', x && isAdmin() ? jobOfUser(x.username) : null);
   fillBranches(x ? x.branch : '');
   applyNoBranch();
+  // المرتجع: للمسموح لهم بس (أو لو بنصحّح مرتجع موجود) — المبالغ بتظهر موجبة والعلامة في الاختيار
+  const isRet = !!(x && num(x.total) < 0);
+  $('retBox').classList.toggle('hidden', !((S.me && S.me.canRet) || isMain() || isRet));
+  $('fRet').checked = isRet;
+  if (isRet) { $('fNet').value = Math.abs(num(x.net)).toFixed(2); $('fTax').value = Math.abs(num(x.tax)).toFixed(2); }
   $('fUpTo').value = x ? (x.upTo || '') : '';
   $('fFrom').value = x ? (x.fromDate || '') : '';
   S.brTypes = [];
@@ -1389,9 +1402,13 @@ $('camInput').addEventListener('change', (e) => { onPhoto(e.target.files[0], S.a
 $('galInput').addEventListener('change', (e) => { onPhoto(e.target.files[0], S.addPart); S.addPart = false; e.target.value = ''; });
 $('calcTax').addEventListener('click', () => { $('fTax').value = r2(num($('fNet').value) * 0.15).toFixed(2); updateForm(); });
 ['fNet', 'fTax', 'fVat', 'fVendor', 'fDesc'].forEach(id => $(id).addEventListener('input', updateForm));
+$('fRet').addEventListener('change', updateForm);
+$('retQ').addEventListener('input', renderRet);
+$('retSave').addEventListener('click', async () => { const b = $('retSave'); busy(b, true, 'جارٍ الحفظ'); await cfgSave('retUsers', [...(S.retSel || [])], 'تم حفظ صلاحية المرتجع ✓'); S.retSel = null; renderRet(); busy(b, false); });
 
+function retOn() { return S.kind !== 'br' && !$('retBox').classList.contains('hidden') && $('fRet').checked; }
 function updateForm() {
-  const net = num($('fNet').value), tax = S.kind === 'br' ? 0 : num($('fTax').value), total = r2(net + tax);
+  const net = num($('fNet').value), tax = S.kind === 'br' ? 0 : num($('fTax').value), total = r2((net + tax) * (retOn() ? -1 : 1));
   $('fTotal').textContent = fmt(total);
   const vat = $('fVat').value.trim();
   const vatBad = vat && !/^3\d{13}3$/.test(vat);
@@ -1401,7 +1418,7 @@ function updateForm() {
   const base = S.me.balance + (S.editing ? S.editing.total : 0);
   const after = r2(base - total);
   $('iBal').textContent = fmt(base) + ' ر.س';
-  $('iAmt').textContent = '−' + fmt(total);
+  $('iAmt').textContent = (total < 0 ? '+' : '−') + fmt(Math.abs(total));
   $('iAfter').textContent = fmt(after) + ' ر.س';
   $('iAfter').style.color = after < 0 ? '#FF9B8F' : '#7FD1AE';
   $('iWarn').classList.toggle('hidden', after >= 0);
@@ -1424,6 +1441,7 @@ $('expForm').addEventListener('submit', async (ev) => {
     net: num($('fNet').value), tax: num($('fTax').value), desc: $('fDesc').value, branch: noBranchJob() ? '' : $('fBranch').value, source: S.source, cat: $('fCat').value,
     kind: S.kind === 'br' ? 'مصروفات فرع' : 'فاتورة', upTo: $('fUpTo').value
   };
+  if (retOn()) { expense.ret = true; expense.net = Math.abs(expense.net); expense.tax = Math.abs(expense.tax); }
   if (S.kind === 'br') {
     Object.assign(expense, { vendor: 'مصروفات الفرع', vat: '', invNo: '', tax: 0, upTo: $('fDate').value, fromDate: '' });
     if (!expense.branch.trim()) { note($('formErr'), 'err', 'اختر الفرع'); return; }
@@ -1437,6 +1455,7 @@ $('expForm').addEventListener('submit', async (ev) => {
     const total = r2(expense.net + (S.kind === 'br' ? 0 : expense.tax));
     const lines = [`المبلغ: ${fmt(total)} ر.س${S.kind !== 'br' && !expense.tax && expense.vat ? ' (بدون ضريبة!)' : ''}`, `الفرع: ${expense.branch || '—'}`, `البند: ${expense.cat || '—'}`, `البيان: ${expense.desc.trim() || '—'}`];
     if (S.kind !== 'br') lines.splice(1, 0, `المورد: ${expense.vendor || '—'}`);
+    if (expense.ret) lines.unshift('⚠️ فاتورة مرتجع — المبلغ هيرجع لرصيدك');
     if (!confirm('راجع قبل الحفظ:\n\n' + lines.join('\n') + '\n\nتقدر تعدّل أو تحذف المصروف بعد الحفظ طالما ما اتصفّاش.')) return;
   }
   if (expense.branch) store.set('ohda_lastBr', expense.branch);
@@ -2778,12 +2797,25 @@ $('coaFile').addEventListener('change', async (ev) => {
     await cfgSave('coa', list, `تم رفع الشجرة ✓ ${list.length} حساب`);
   } catch (e) { toast(e.message || 'تعذرت قراءة الملف'); }
 });
+// ===== صلاحية تسجيل المرتجع (الإعدادات) =====
+function renderRet() {
+  const d = S.adm; if (!d || !d.cfg || !$('retCard')) return;
+  $('retCard').classList.toggle('hidden', !isMain());
+  if (!S.retSel) S.retSel = new Set((d.cfg.retUsers || []).map(x => String(x).toLowerCase().trim()));
+  const q = ($('retQ').value || '').trim().toLowerCase();
+  const key = e => String(e.username || '').toLowerCase().trim();
+  const list = (d.employees || []).filter(e => key(e) && (!q || String(e.name || '').toLowerCase().includes(q) || key(e).includes(q)))
+    .sort((a, b) => (S.retSel.has(key(b)) - S.retSel.has(key(a))) || String(a.name || '').localeCompare(String(b.name || ''), 'ar'));
+  $('retList').innerHTML = list.map(e => `<label><input type="checkbox" value="${esc(key(e))}" ${S.retSel.has(key(e)) ? 'checked' : ''}>${esc(supName(e.name))} <span class="sub" dir="ltr">${esc(key(e))}</span></label>`).join('') || '<div class="sub">مفيش موظفين</div>';
+  $('retList').querySelectorAll('input').forEach(i => i.addEventListener('change', () => { if (i.checked) S.retSel.add(i.value); else S.retSel.delete(i.value); }));
+}
 function renderCfg() {
   const d = S.adm; if (!d || !d.cfg) return;
   syncJobs();
   renderSubs();
   renderAccCfg();
   renderJobsX();
+  renderRet();
   const c = d.cfg;
   const used = (x) => d.employees.filter(e => e.dept === x).length;
   $('cfgDepts').innerHTML = c.depts.map(x => `<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input value="${esc(x)}" data-old="${esc(x)}" aria-label="اسم القسم ${esc(x)}"><span class="sub" style="white-space:nowrap">${used(x)} موظف</span><button type="button" class="mini" data-dren="${esc(x)}" style="min-height:44px">حفظ الاسم</button><button type="button" class="mini" data-ddel="${esc(x)}" style="min-height:44px;color:var(--red)">حذف</button></div>`).join('');
