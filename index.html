@@ -2281,7 +2281,9 @@ async function settleXlsxBuild(sel, name, user, fileName) {
     const br = String(x.branch || '').trim();
     if (isBr(x)) return `قيمة مصروفات ${brTxt(br)} بتاريخ ${dmy(x.invDate)}`;
     const inv = String(x.invNo || '').trim();
-    return `قيمة شراء ${String(x.desc || '').trim()} ${brTxt(br)}${inv ? ' بفاتورة رقم ' + inv : ''} من ${String(x.vendor || '').trim()} بتاريخ ${dmy(x.invDate)}`.replace(/\s+/g, ' ');
+    // المرتجع (إجمالي بالسالب): «قيمة مرتجع …» بدل «قيمة شراء …»
+    const dsc = String(x.desc || '').trim(), lead = num(x.total) < 0 ? (/^مرتجع/.test(dsc) ? 'قيمة' : 'قيمة مرتجع') : 'قيمة شراء';
+    return `${lead} ${dsc} ${brTxt(br)}${inv ? ' بفاتورة رقم ' + inv : ''} من ${String(x.vendor || '').trim()} بتاريخ ${dmy(x.invDate)}`.replace(/\s+/g, ' ');
   };
   const wb = new window.ExcelJS.Workbook(); wb.creator = 'نظام العهد';
   const font = { name: 'Calibri', size: 11 };
