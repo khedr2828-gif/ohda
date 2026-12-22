@@ -774,6 +774,7 @@ function me_(r) {
     cap: capOf_(u, cfg, job),
     cats: (cfg.cats[job] || cfg.cats[JOB_SUP] || []),
     readOn: cfg.readOn !== false && !!GEMINI_KEY,
+    canRet: canReturn_(u, cfg),
     reqCount: (function () { try { return reqPending_(u); } catch (e) { return 0; } })(),
     taken: takenBranches_(u),
     custody: custody,
@@ -804,9 +805,9 @@ function addExpenseRoute_(r) {
 // imageUrl: رابط الصورة لو اترفعت قبل القفل (من addExpenseRoute_)
 function addExpense_(r, imageUrl) {
   const u = auth_(r);
-  const e = validate_(r.expense || {});
+  const e = applyReturn_(validate_(r.expense || {}), r.expense && r.expense.ret, u);
   const t = readTable_(SH_EXP, EXP_K);
-  checkDuplicate_(t.rows, e, null, u.username);
+  if (!e.isRet) checkDuplicate_(t.rows, e, null, u.username);
   if (e.kind === 'مصروفات فرع' && !r.image) throw new Error('مصروفات الفرع لازم يكون معاها مرفق (صورة الكشف أو الإيصالات)');
   const delSh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH_DEL);
   const delIds = delSh && delSh.getLastRow() > 1 ? delSh.getRange(2, 1, delSh.getLastRow() - 1, 1).getValues().map(v => v[0]) : [];
@@ -835,8 +836,8 @@ function updateExpense_(r) {
   if (!isAdmin && !sameUser_(row.username, u.username)) throw new Error('لا يمكنك تعديل مصروف موظف آخر');
   if (!isAdmin && row.status !== ST_NEW && row.status) throw new Error('لا يمكن تعديل مصروف تم اعتماده');
   if (row.status === ST_DONE) throw new Error('لا يمكن تعديل مصروف مسجل في الدفتر');
-  const e = validate_(r.expense || {});
-  checkDuplicate_(t.rows, e, row.id, row.username);
+  const e = applyReturn_(validate_(r.expense || {}), r.expense && r.expense.ret, u);
+  if (!e.isRet) checkDuplicate_(t.rows, e, row.id, row.username);
   if (e.kind === 'مصروفات فرع' && !r.image && !row.image) throw new Error('مصروفات الفرع لازم يكون معاها مرفق (صورة الكشف أو الإيصالات)');
   // validate_ بيضمن إن التاريخ والمورد والبيان موجودين والإجمالي أكبر من صفر — فنكتب القيم الجديدة زي ما هي،
   // حتى لو الضريبة 0 أو الرقم الضريبي فاضي. الفرع بس يفضل القديم لو اتساب فاضي (زي تسجيل المصروف).
@@ -1030,6 +1031,22 @@ function validate_(e) {
   if (out.kind !== 'مصروفات فرع' && !out.cat) throw new Error('اختار البند (نوع المصروف)');
   if (out.vat && !/^3\d{13}3$/.test(out.vat)) throw new Error('الرقم الضريبي لازم يكون 15 رقم ويبدأ وينتهي بـ 3');
   return out;
+}
+
+// المرتجع: المبالغ بتتسجل بالسالب. مسموح للأدمن الرئيسي دايماً + الموظفين المختارين في الإعدادات (retUsers)
+function canReturn_(u, cfg) {
+  if (String(u.role || '').trim() === ROLE_ADMIN) return true;
+  const list = ((cfg || cfg_()).retUsers || []).map(x => String(x).toLowerCase().trim());
+  return list.indexOf(String(u.username || '').toLowerCase().trim()) !== -1;
+}
+function applyReturn_(e, ret, u) {
+  if (!ret) return e;
+  if (!canReturn_(u)) throw new Error('تسجيل المرتجع غير مسموح لحسابك — اطلب الصلاحية من الأدمن');
+  if (e.kind === 'مصروفات فرع') throw new Error('المرتجع للفواتير بس');
+  e.net = -Math.abs(e.net); e.tax = -Math.abs(e.tax); e.total = round_(e.net + e.tax);
+  if (!/^مرتجع/.test(e.desc)) e.desc = ('مرتجع ' + e.desc).trim();
+  e.isRet = true;
+  return e;
 }
 
 // فحص التكرار:
@@ -1406,6 +1423,7 @@ const CFG_DEF = {
     'موظف إدارة': ['مستلزمات مكتبية', 'ضيافة', 'بريد وشحن', 'نقل', 'أخرى']
   },
   caps: {},
+  retUsers: ['khalid'],  // المسموح لهم بتسجيل المرتجع (الأدمن الرئيسي مسموح دايماً)
   readOn: true,
   coa: [],      // شجرة الحسابات المختصرة [[رقم, اسم], ...] — حسابات المصروفات والعهد
   catAcc: {},   // البند ← رقم الحساب
@@ -1461,6 +1479,7 @@ function cfgSet_(r) {
     const used = readTable_(SH_EMP, EMP_K).rows.filter(e => removed.indexOf(String(e.jobSet || '').trim()) !== -1);
     if (used.length) throw new Error('الوظيفة «' + String(used[0].jobSet).trim() + '» مستخدمة لـ ' + used.length + ' موظف — غيّر وظيفتهم الأول');
   }
+  else if (k === 'retUsers') { v = uniq_((v || []).map(x => String(x).trim().toLowerCase()).filter(Boolean)); }
   else if (k === 'brSys') { v = String(v || '').slice(0, 20000); }
   else if (k === 'coa') { v = (v || []).filter(a => a && String(a[0]).trim()).map(a => [String(a[0]).trim(), String(a[1] || '').trim()]).slice(0, 1500); }
   else if (k === 'catAcc' || k === 'regAcc') { const o = {}; Object.keys(v || {}).forEach(x => { const a = String(v[x] || '').trim(); if (String(x).trim() && a) o[String(x).trim()] = a; }); v = o; }
