@@ -2274,7 +2274,8 @@ async function settleXlsxBuild(sel, name, user, fileName) {
   const brTxt = b => b === ALL_BR ? 'لكل الفروع' : /^(فرع|مستودع|المكتب)/.test(b) ? 'ل' + b : 'لفرع ' + b;
   // مصروفات الفرع دايماً غير خاضعة للضريبة
   const taxOf = x => isBr(x) ? 0 : r2(num(x.tax));
-  const taxSt = x => { const t = taxOf(x), n = num(x.total) - t; return t <= 0 ? 'غير خاضع' : Math.abs(t - r2(n * 0.15)) <= 0.05 ? 'خاضع كلي' : 'خاضع جزئي'; };
+  // المرتجع (مبالغ بالسالب) بياخد نفس حالة الضريبة بتاعة الفاتورة الأصلية
+  const taxSt = x => { const t = Math.abs(taxOf(x)), n = Math.abs(num(x.total)) - t; return t <= 0 ? 'غير خاضع' : Math.abs(t - r2(n * 0.15)) <= 0.05 ? 'خاضع كلي' : 'خاضع جزئي'; };
   const descOf = x => {
     if (carKind(x)) return carDesc(x, nm);
     const br = String(x.branch || '').trim();
