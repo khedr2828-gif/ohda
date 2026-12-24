@@ -1050,8 +1050,9 @@ function applyReturn_(e, ret, u) {
 }
 
 // فحص التكرار:
-// - الفواتير: برقم الفاتورة + نفس المورد (الرقم الضريبي، أو اسم المورد لو مفيش رقم ضريبي) — على كل الموظفين
+// - الفواتير: ملغي حالياً (CHECK_INV_DUP = false) — المحاسب بيراجع التكرار بنفسه. لو اترجع true: برقم الفاتورة + نفس المورد على كل الموظفين
 // - مصروفات الفرع: نفس الفرع والتاريخ والمبلغ لنفس الموظف
+const CHECK_INV_DUP = false;
 const invKey_ = v => String(v || '').replace(/^'/, '').replace(/[\s\-\/#]/g, '').replace(/^0+/, '').toUpperCase();
 const vendKey_ = v => String(v || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, '').toLowerCase();
 function checkDuplicate_(rows, e, exceptId, owner) {
@@ -1061,6 +1062,7 @@ function checkDuplicate_(rows, e, exceptId, owner) {
     if (d) throw new Error('مصروفات هذا الفرع لنفس التاريخ مسجلة من قبل برقم ' + d.id);
     return;
   }
+  if (!CHECK_INV_DUP) return;
   const k = invKey_(e.invNo);
   if (!k) return;
   const dup = rows.find(x => x.id !== exceptId && x.kind !== 'مصروفات فرع' && invKey_(x.invNo) === k &&
