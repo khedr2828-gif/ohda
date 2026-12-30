@@ -218,6 +218,10 @@ body.dark .balance{background:#0B5A41}
 .pf-tbl td.desc{text-align:right}
 .pf-tbl tfoot td{background:#E8E8E8;height:11mm;font-weight:700}
 .pf-tbl tfoot .lbl{font-weight:600}
+.pf-u{text-decoration:underline;text-underline-offset:2mm}
+.pf-words{background:#D9DED9;border:1px solid #9AA09A;margin:6mm 0 0;padding:4mm 3mm;text-align:center;font-weight:700;font-size:12pt}
+.pf-ack{margin:9mm 2mm 0;font-size:11.5pt}
+.pf-en{display:block;direction:ltr;text-align:right;font-family:Georgia,'Times New Roman',serif;font-size:9.5pt;color:#444}
 .pf-tbl tfoot .lbl span{direction:ltr;unicode-bidi:isolate;font-family:Georgia,'Times New Roman',serif;font-size:9.5pt;margin-left:12mm}
 .pf-sign{display:flex;justify-content:space-between;margin:12mm 2mm 0;font-size:11.5pt}
 .pf-sign div{width:75mm}
@@ -2200,6 +2204,8 @@ function buildSettlePages() {
       ${pages.length > 1 ? `<div class="pf-page">صفحة ${pi + 1} من ${pages.length}</div>` : ''}
     </div>`;
   }).join('');
+  // آخر صفحة: مطابقة رصيد العهدة (للموظف المحدد بس)
+  if (st.user) $('printArea').innerHTML += balPageHtml(st.name, st.user);
 }
 
 function settleFileName(ext) {
@@ -2255,6 +2261,58 @@ function sysBranch(name) {
   const list = brSysList();
   const k2 = brKey2(n), pre = list.filter(x => k2.length > 2 && (brKey2(x).startsWith(k2) || k2.startsWith(brKey2(x))));
   return list.find(x => brKey(x) === brKey(n)) || list.find(x => brKey2(x) === k2) || (pre.length === 1 ? pre[0] : n);
+}
+// ===== التفقيط بالريال السعودي (مطابقة الرصيد) =====
+function tafqeetNum(n) {
+  n = Math.floor(Math.abs(n));
+  if (!n) return 'صفر';
+  const ones = ['', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة'];
+  const teens = ['عشرة', 'أحد عشر', 'اثنا عشر', 'ثلاثة عشر', 'أربعة عشر', 'خمسة عشر', 'ستة عشر', 'سبعة عشر', 'ثمانية عشر', 'تسعة عشر'];
+  const tens = ['', '', 'عشرون', 'ثلاثون', 'أربعون', 'خمسون', 'ستون', 'سبعون', 'ثمانون', 'تسعون'];
+  const hund = ['', 'مائة', 'مائتان', 'ثلاثمائة', 'أربعمائة', 'خمسمائة', 'ستمائة', 'سبعمائة', 'ثمانمائة', 'تسعمائة'];
+  const below1000 = x => {
+    const h = Math.floor(x / 100), r = x % 100, p = [];
+    if (h) p.push(hund[h]);
+    if (r) { if (r < 10) p.push(ones[r]); else if (r < 20) p.push(teens[r - 10]); else { const o = r % 10, t = Math.floor(r / 10); p.push(o ? ones[o] + ' و' + tens[t] : tens[t]); } }
+    return p.join(' و');
+  };
+  const scale = (x, one, two, few, many) => x === 1 ? one : x === 2 ? two : (x >= 3 && x <= 10) ? below1000(x) + ' ' + few : below1000(x).replace(/مائتان$/, 'مائتا') + ' ' + many;
+  const parts = [];
+  const mil = Math.floor(n / 1e6), th = Math.floor((n % 1e6) / 1000), rest = n % 1000;
+  if (mil) parts.push(scale(mil, 'مليون', 'مليونان', 'ملايين', 'مليون'));
+  if (th) parts.push(scale(th, 'ألف', 'ألفان', 'آلاف', 'ألف'));
+  if (rest) parts.push(below1000(rest));
+  return parts.join(' و');
+}
+function tafqeetSAR(v) {
+  const t = Math.round(Math.abs(Number(v) || 0) * 100), sar = Math.floor(t / 100), hal = t % 100;
+  const p = [];
+  if (sar === 1) p.push('ريال سعودي واحد'); else if (sar === 2) p.push('ريالان سعوديان'); else if (sar || !hal) p.push(tafqeetNum(sar) + ' ريال سعودي');
+  if (hal === 1) p.push('هللة واحدة'); else if (hal === 2) p.push('هللتان'); else if (hal) p.push(tafqeetNum(hal) + ' هللة');
+  return 'فقط ' + p.join(' و') + ' لا غير';
+}
+// صفحة «مطابقة الرصيد» للطباعة/PDF — بنفس شكل نموذج طلب الاعتماد. الرصيد = قيمة العهدة من شيت العهدة (الدفتر)
+function balPageHtml(name, user) {
+  const e = empOf(user) || {};
+  const bal = r2(num(e.custody));
+  const custNo = String(e.id || '').trim();
+  const d = new Date(), dd = String(d.getDate()).padStart(2, '0'), mm = String(d.getMonth() + 1).padStart(2, '0');
+  return `<div class="page">
+      <div class="pf-head"><img class="pf-logo" src="${LOGO}" alt="شعار أرابيكا ستار">
+        <div class="pf-title"><p class="ar">شركة ستار العربية</p><p class="en">Arabian Star Company</p><p class="t1 pf-u">مطابقة رصيد عهدة</p><p class="t2 pf-u">Custody Balance Confirmation</p></div></div>
+      <div class="pf-meta"><div><b>اسم الموظف :</b> <span class="dots">${esc(supName(name || e.name || ''))}</span></div><div><b>رقم حساب العهدة :</b> <span dir="ltr">${esc(custNo)}</span></div></div>
+      <div class="pf-meta" style="margin-top:0"><div><b>الإدارة /الفرع :</b> ${esc([e.job, e.branch].filter(Boolean).join(' — '))}</div><div><b>كما في :</b> ${dd} / ${mm} / ${d.getFullYear()}م</div></div>
+      <table class="pf-tbl">
+        <colgroup><col><col style="width:42mm"></colgroup>
+        <thead><tr><th>البيــــــــــــــان<span>Description</span></th><th>المبلغ<span>Amount (SAR)</span></th></tr></thead>
+        <tbody><tr><td class="desc">رصيد العهدة حسب الدفتر${bal < 0 ? ' (رصيد مستحق للموظف)' : ''}<span class="pf-en">Custody balance as per books</span></td><td dir="ltr"><b>${fmt(bal)}</b></td></tr></tbody>
+        <tfoot><tr><td class="lbl">إجمالي الرصيد <span>Total Balance</span></td><td dir="ltr">${fmt(bal)}</td></tr></tfoot>
+      </table>
+      <div class="pf-words">${esc(tafqeetSAR(bal))}</div>
+      <p class="pf-ack">أقر أنا الموظف الموقع أدناه بأن رصيد عهدتي كما في التاريخ أعلاه هو المبلغ الموضح، وأنه مطابق لما لديّ.</p>
+      <div class="pf-sign"><div><div class="row1"><b>توقيع الموظف</b><span>Employee</span></div><div class="line"></div></div><div><div class="row1"><b>الإدارة المالية</b><span>Financial Management</span></div><div class="line"></div></div></div>
+      <div class="pf-sign" style="justify-content:center"><div><div class="row1"><b>اعتماد الإدارة</b><span>Management Approval</span></div><div class="line"></div></div></div>
+    </div>`;
 }
 // مصروفات السيارة (بنشر / زيت / غسيل / فحص البلدية) لأي موظف: من غير فرع، والبيان «قيمة [المصروف] لسيارة [الموظف] بفاتورة رقم … من … بتاريخ …»
 function carKind(x) {
@@ -2407,6 +2465,43 @@ async function settleXlsxBuild(sel, name, user, fileName) {
       '9. إجمالي القيد في صفحة القيد هو دائن العهدة، والفرق يجب أن يكون صفرًا قبل التسجيل.',
       '10. بعد التسجيل اكتب رقم القيد في النظام والحالة في B7 وB8 لمنع تكرار نفس العهدة.'];
     T.forEach((t, i) => { const c = ws.getCell(i + 1, 1); c.value = t; c.alignment = i ? RT : CT; c.font = i ? font : { name: 'Calibri', size: 12, bold: true, color: { argb: 'FFFFFFFF' } }; if (!i) c.fill = fill('FFC00000'); });
+  }
+  // ===== الورقة 4: مطابقة الرصيد — بنفس شكل نموذج طلب الاعتماد، صفحة A4 واحدة للطباعة/PDF =====
+  {
+    const ws = wb.addWorksheet('مطابقة الرصيد', { views: [{ rightToLeft: true, showGridLines: false }],
+      pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 1, horizontalCentered: true, margins: { left: 0.5, right: 0.5, top: 0.6, bottom: 0.6, header: 0.3, footer: 0.3 } } });
+    [18, 24, 24, 18].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+    const bal = r2(num(emp.custody));
+    const gb = { style: 'thin', color: { argb: 'FF9AA09A' } }, gbox = { top: gb, left: gb, bottom: gb, right: gb };
+    const grey = fill('FFD9DED9'), lgrey = fill('FFE8E8E8');
+    const cell = (a, v, o) => { const c = ws.getCell(a); c.value = v; c.font = Object.assign({ name: 'Arial', size: 11 }, (o && o.font) || {}); c.alignment = (o && o.al) || RT; if (o && o.fill) c.fill = o.fill; if (o && o.fmt) c.numFmt = o.fmt; return c; };
+    const area = (rng, o) => { const [a, b] = rng.split(':'); const ca = ws.getCell(a), cb = ws.getCell(b || a);
+      for (let r = ca.row; r <= cb.row; r++) for (let c = ca.col; c <= cb.col; c++) { const x = ws.getCell(r, c); if (o.box) x.border = gbox; if (o.fill) x.fill = o.fill; } };
+    const mg = r => ws.mergeCells(r);
+    [1, 2, 3, 4].forEach(r => { ws.getRow(r).height = 22; });
+    try { const id = wb.addImage({ base64: LOGO.split(',')[1], extension: 'jpeg' }); ws.addImage(id, { tl: { col: 3.2, row: 0.15 }, ext: { width: 92, height: 92 } }); } catch (e) { }
+    mg('A2:C2'); cell('A2', 'شركة ستار العربية', { font: { bold: true, size: 18, color: { argb: 'FFB8202A' } }, al: CT });
+    mg('A3:C3'); cell('A3', 'Arabian Star Company', { font: { bold: true, size: 15, color: { argb: 'FFB8202A' } }, al: CT });
+    mg('A6:D6'); cell('A6', 'مطابقة رصيد عهدة', { font: { bold: true, size: 13, underline: true }, al: CT });
+    mg('A7:D7'); cell('A7', 'Custody Balance Confirmation', { font: { bold: true, size: 12, underline: true, name: 'Times New Roman' }, al: CT });
+    cell('A9', 'اسم الموظف :', { font: { bold: true } }); mg('B9:D9'); cell('B9', nm, { font: { bold: true } });
+    cell('A10', 'رقم حساب العهدة :', { font: { bold: true } }); cell('B10', /^\d+$/.test(custNo) ? Number(custNo) : custNo, { fmt: '0' });
+    cell('C10', 'كما في :', { font: { bold: true } }); cell('D10', today0, { fmt: 'dd-mm-yyyy' });
+    cell('A11', 'الإدارة /الفرع :', { font: { bold: true } }); mg('B11:D11'); cell('B11', [emp.job, emp.branch].filter(Boolean).join(' — '));
+    mg('A13:C13'); cell('A13', 'البيــــــــــــــان\nDescription', { font: { bold: true }, al: CT });
+    cell('D13', 'المبلغ\nAmount (SAR)', { font: { bold: true }, al: CT }); area('A13:D13', { box: true, fill: grey }); ws.getRow(13).height = 36;
+    mg('A14:C14'); cell('A14', 'رصيد العهدة حسب الدفتر' + (bal < 0 ? ' (رصيد مستحق للموظف)' : '') + '\nCustody balance as per books');
+    cell('D14', bal, { fmt: '#,##0.00', al: CT, font: { bold: true } }); area('A14:D14', { box: true }); ws.getRow(14).height = 28;
+    mg('A15:C15'); cell('A15', 'إجمالي الرصيد          Total Balance', { font: { bold: true }, al: CT });
+    cell('D15', { formula: 'D14', result: bal }, { fmt: '#,##0.00', al: CT, font: { bold: true } }); area('A15:D15', { box: true, fill: lgrey }); ws.getRow(15).height = 26;
+    mg('A17:D17'); cell('A17', tafqeetSAR(bal), { font: { bold: true, size: 12 }, al: CT }); area('A17:D17', { box: true, fill: grey }); ws.getRow(17).height = 30;
+    mg('A19:D19'); cell('A19', 'أقر أنا الموظف الموقع أدناه بأن رصيد عهدتي كما في التاريخ أعلاه هو المبلغ الموضح، وأنه مطابق لما لديّ.'); ws.getRow(19).height = 32;
+    mg('A22:B22'); cell('A22', 'توقيع الموظف        Employee', { font: { bold: true }, al: CT });
+    mg('C22:D22'); cell('C22', 'الإدارة المالية        Financial Management', { font: { bold: true }, al: CT });
+    mg('A23:B23'); cell('A23', '……………………………………', { al: CT }); mg('C23:D23'); cell('C23', '……………………………………', { al: CT });
+    mg('A26:D26'); cell('A26', 'اعتماد الإدارة        Management Approval', { font: { bold: true }, al: CT });
+    mg('A27:D27'); cell('A27', '……………………………………………………', { al: CT });
+    ws.pageSetup.printArea = 'A1:D28';
   }
   const buf = await wb.xlsx.writeBuffer();
   const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
