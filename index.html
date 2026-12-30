@@ -229,6 +229,10 @@ body.dark .balance{background:#0B5A41}
 .pf-sign .row1 span{font-family:Georgia,'Times New Roman',serif;font-weight:700}
 .pf-sign .line{border-bottom:1px dotted #333;height:9mm}
 .pf-page{position:absolute;bottom:8mm;left:0;right:0;text-align:center;font-size:9pt;color:#666}
+/* مطابقة الرصيد: معاينة الورقة جوه البرنامج */
+.balview{overflow:hidden;background:#8A928D;border-radius:12px;padding:12px 0}
+.balview .pgw{position:relative;left:50%;width:794px;transform-origin:top center}
+.balview .page{box-shadow:0 2px 14px rgba(0,0,0,.35)}
 @media print{
   @page{size:A4;margin:0}
   body{background:#fff}
@@ -581,6 +585,7 @@ body.dark .balance{background:#0B5A41}
       <button type="button" data-at="br"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg><span>ربط الفروع</span></button>
       <button type="button" data-at="req"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>الطلبات</span></button>
       <button type="button" data-at="cfg"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>الإعدادات</span></button>
+      <button type="button" data-at="bal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M5 7h14M3 13l2-6 2 6a2.5 2.5 0 0 1-4 0zM17 13l2-6 2 6a2.5 2.5 0 0 1-4 0zM8 21h8"/></svg><span>مطابقة الرصيد</span></button>
       <button type="button" data-at="reimb"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18M3 12h18M3 17h12"/></svg><span>الاستعاضات</span></button>
     </nav>
     <div class="amain">
@@ -764,6 +769,31 @@ body.dark .balance{background:#0B5A41}
         </div>
         <button class="btn" type="button" id="jxAdd" style="margin-top:10px">إضافة الوظيفة</button>
         <p class="sub" style="margin:8px 0 0">الوظيفة الجديدة بتظهر في تبويب الموظفين، وفي البنود وسقف العهدة. حدّد البنود بتاعتها من «بنود المصروفات» فوق.</p>
+      </div>
+    </div>
+
+    <div class="apane hidden" data-pane="bal">
+      <div class="card">
+        <h2>مطابقة الرصيد</h2>
+        <p class="sub" style="margin:-4px 0 10px">اختار الموظف يظهر رصيده من شيت العهدة. تقدر تعدّل الرصيد قبل الطباعة — التعديل للورقة بس، ومش بيتسجل في أي شيت</p>
+        <label class="f" for="balEmp">الموظف</label>
+        <input id="balQ" type="search" placeholder="ابحث بالاسم أو رقم الحساب…" autocomplete="off" aria-label="بحث عن الموظف" style="margin-bottom:6px">
+        <select id="balEmp"></select>
+        <div class="two">
+          <div><label class="f" for="balAmt">الرصيد (ريال)</label><input id="balAmt" inputmode="decimal" dir="ltr"></div>
+          <div><label class="f" for="balDate">كما في</label><input id="balDate" type="date"></div>
+        </div>
+        <div id="balHint" class="sub" style="margin-top:6px"></div>
+        <div id="balWords" style="background:var(--gl);color:var(--g2);border-radius:12px;padding:10px 12px;margin-top:8px;font-weight:700"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+          <button class="btn" type="button" id="balPrint" style="width:auto;padding:0 20px">طباعة</button>
+          <button class="btn sec" type="button" id="balPdf" style="width:auto;padding:0 20px">تحميل PDF</button>
+          <button class="btn sec" type="button" id="balAll" style="width:auto;padding:0 20px">PDF لكل الموظفين</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>المعاينة</h2>
+        <div id="balView" class="balview"></div>
       </div>
     </div>
 
@@ -1021,7 +1051,7 @@ async function readNow() {
 const isAdmin = () => S.me && S.me.user && (S.me.user.role === 'أدمن' || S.me.user.role === 'مستخدم إداري');
 const isMain = () => S.me && S.me.user && S.me.user.role === 'أدمن';
 const can = (p) => isMain() || [].concat(p).some(x => ((S.me && S.me.user.perms) || []).includes(x));
-const TAB_PERM = { exp: ['exp', 'edit'], settle: ['settle'], sup: ['emps'], br: ['br'], req: ['req'], cfg: ['cfg'], reimb: ['reimb', 'post'] };
+const TAB_PERM = { exp: ['exp', 'edit'], settle: ['settle'], sup: ['emps'], bal: ['emps', 'settle'], br: ['br'], req: ['req'], cfg: ['cfg'], reimb: ['reimb', 'post'] };
 function applyPerms() {
   let first = null;
   $('aTabs').querySelectorAll('[data-at]').forEach(b => { const ok = can(TAB_PERM[b.dataset.at] || []); b.classList.toggle('hidden', !ok); if (ok && !first) first = b; });
@@ -1587,7 +1617,7 @@ function renderSupTbl() {
     return `<optgroup label="${esc(l)}">${g.map(m => `<option value="${esc(m.id)}" ${mgrMatch(e.mgr, m) ? 'selected' : ''}>${esc(supName(m.name))}</option>`).join('')}</optgroup>`;
   }).join('');
   const defCap = (j) => num(((d.cfg && d.cfg.caps) || {})[j]) || '';
-  const row = (e) => `<tr><td>${esc(supName(e.name))}<div class="sub">${e.dept ? esc(e.dept) : ''}</div></td>
+  const row = (e) => `<tr><td>${esc(supName(e.name))}<div class="sub">${e.dept ? esc(e.dept) : ''}</div>${e.id && can(['emps', 'settle']) ? `<button type="button" class="mini" data-bal="${esc(balKey(e))}" style="margin-top:4px">مطابقة الرصيد</button>` : ''}</td>
       <td>${e.hasLogin ? '<span dir="ltr">' + esc(e.username) + '</span>' : '<span style="color:var(--warn)">بدون دخول</span>'}</td>
       <td>${fmt(e.custody)}</td><td>${fmt(e.spent)}<div class="sub">${e.openCount} مصروف</div></td>
       <td style="font-weight:700;color:${e.balance < 0 ? 'var(--red)' : 'var(--g2)'}">${fmt(e.balance)}${e.cap && e.spent >= e.cap * 0.8 ? `<div class="sub" style="color:${e.spent >= e.cap ? 'var(--red)' : 'var(--warn)'}">${Math.round(e.spent / e.cap * 100)}% من السقف</div>` : ''}</td>
@@ -1605,6 +1635,7 @@ function renderSupTbl() {
       `<tr style="font-weight:700"><td>إجمالي ${l}</td><td></td><td>${tot('custody')}</td><td>${tot('spent')}</td><td>${tot('balance')}</td><td colspan="5"></td></tr>`;
   });
   $('empTbl').innerHTML = list.length ? html : '<tr><td class="sub">لا يوجد موظفين — استورد من دفتر العهد</td></tr>';
+  $('empTbl').querySelectorAll('[data-bal]').forEach(b => b.addEventListener('click', () => goBal(b.dataset.bal)));
   $('empTbl').querySelectorAll('.acc').forEach(el => el.addEventListener('change', async () => {
     const k = el.dataset.k, v = el.value;
     el.disabled = true;
@@ -1623,6 +1654,79 @@ function renderSupTbl() {
 const normMgr = (s) => String(s || '').replace(/^\s*عهد[ةه]?\s+/, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, '').trim().toLowerCase();
 const mgrMatch = (v, m) => String(v || '').split(/[،,]/).map(t => t.trim()).filter(Boolean).some(t => t === m.id || t.toLowerCase() === String(m.username || '').toLowerCase() || normMgr(t) === normMgr(m.name));
 $('supQ').addEventListener('input', renderSupTbl);
+
+/* ---------- صفحة مطابقة الرصيد: اختيار الموظف ← رصيده من شيت العهدة (قابل للتعديل) ← طباعة / PDF ---------- */
+function balKey(e) { return String(e.id || e.username || e.name || ''); }
+function balEmps() { return ((S.adm && S.adm.employees) || []).filter(e => e.id).sort((a, b) => String(supName(a.name)).localeCompare(String(supName(b.name)), 'ar')); }
+function balCur() { return balEmps().find(e => balKey(e) === $('balEmp').value); }
+function balFill(sel) {
+  const q = normAr($('balQ').value.trim()), cur = sel !== undefined ? sel : $('balEmp').value;
+  const l = balEmps().filter(e => !q || normAr(e.name).includes(q) || String(e.id).includes(q));
+  $('balEmp').innerHTML = '<option value="">— اختار الموظف —</option>' + l.map(e => `<option value="${esc(balKey(e))}">${esc(supName(e.name))} — ${esc(e.id)}</option>`).join('');
+  if (l.some(e => balKey(e) === cur)) $('balEmp').value = cur;
+  else if (q && l.length) { $('balEmp').value = balKey(l[0]); balPick(); }
+}
+function balPick() { const e = balCur(); $('balAmt').value = e ? r2(num(e.custody)).toFixed(2) : ''; renderBal(); }
+function goBal(key) {
+  $('aTabs').querySelector('[data-at="bal"]').click();
+  $('balQ').value = ''; balFill(key); $('balEmp').value = key; balPick();
+}
+function balOne() { const e = balCur(); return e ? balPageHtml(e.name, e.username, $('balDate').value, e, $('balAmt').value) : ''; }
+function renderBal() {
+  if (!$('balDate').value) $('balDate').value = today();
+  const e = balCur();
+  if (!e) { $('balView').innerHTML = '<div class="sub" style="color:#fff;text-align:center;padding:20px">اختار الموظف عشان تظهر الورقة</div>'; $('balWords').textContent = ''; $('balHint').textContent = ''; return; }
+  const amt = $('balAmt').value, led = r2(num(e.custody)), cur = r2(num(amt));
+  $('balWords').textContent = tafqeetSAR(cur) + (cur < 0 ? ' (رصيد مستحق للموظف)' : '');
+  $('balHint').innerHTML = cur !== led ? `<span style="color:var(--warn)">الرصيد متعدّل — رصيد شيت العهدة ${fmt(led)}</span> · <button type="button" class="link" id="balReset">رجّع رصيد الشيت</button>` : 'الرصيد من شيت العهدة';
+  const rb = $('balReset'); if (rb) rb.addEventListener('click', balPick);
+  const k = Math.min(1, ($('balView').clientWidth - 16) / 794);
+  $('balView').innerHTML = `<div class="pgw" dir="ltr" style="transform:translateX(-50%) scale(${k});margin-bottom:${Math.round(-1123 * (1 - k))}px">${balOne()}</div>`;
+  $('balView').querySelectorAll('.page').forEach(p => { p.dir = 'rtl'; });
+}
+async function balPdfSave(html, fname, b) {
+  busy(b, true, 'جارٍ التجهيز');
+  let wrap = null;
+  try {
+    await loadScript(H2C_URL); await loadScript(JSPDF_URL);
+    wrap = document.createElement('div'); wrap.dir = 'ltr';
+    wrap.style.cssText = 'position:absolute;left:0;top:0;width:210mm;z-index:-1;pointer-events:none;background:#fff';
+    wrap.innerHTML = html;
+    wrap.querySelectorAll('.page').forEach(pg => { pg.dir = 'rtl'; });
+    document.body.appendChild(wrap);
+    await document.fonts.ready; await new Promise(r => setTimeout(r, 150));
+    const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+    const pages = [...wrap.querySelectorAll('.page')];
+    for (let i = 0; i < pages.length; i++) {
+      const c = await window.html2canvas(pages[i], { scale: 2, backgroundColor: '#ffffff', useCORS: true,
+        scrollX: -window.scrollX, scrollY: -window.scrollY, windowWidth: Math.max(document.documentElement.clientWidth, 900) });
+      if (i) pdf.addPage();
+      pdf.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, Math.min(297, 210 * c.height / c.width));
+    }
+    pdf.save(fname);
+  } catch (e) { toast(e.message || 'تعذر إنشاء PDF'); }
+  finally { if (wrap) wrap.remove(); }
+  busy(b, false);
+}
+$('balQ').addEventListener('input', () => balFill());
+$('balEmp').addEventListener('change', balPick);
+$('balAmt').addEventListener('input', renderBal);
+$('balDate').addEventListener('change', renderBal);
+window.addEventListener('resize', () => { const p = document.querySelector('#v-admin .apane[data-pane="bal"]'); if (p && !p.classList.contains('hidden')) renderBal(); });
+$('balPrint').addEventListener('click', () => {
+  if (!balCur()) return toast('اختار الموظف الأول');
+  $('printArea').innerHTML = balOne(); setTimeout(() => window.print(), 300);
+});
+$('balPdf').addEventListener('click', () => {
+  const e = balCur(); if (!e) return toast('اختار الموظف الأول');
+  balPdfSave(balOne(), `مطابقة رصيد - ${supName(e.name)} - ${$('balDate').value || today()}.pdf`, $('balPdf'));
+});
+$('balAll').addEventListener('click', () => {
+  const l = balEmps().filter(e => Math.abs(num(e.custody)) >= 0.005);
+  if (!l.length) return toast('مفيش موظفين عندهم رصيد');
+  const d = $('balDate').value || today();
+  balPdfSave(l.map(e => balPageHtml(e.name, e.username, d, e)).join(''), `مطابقة الرصيد - ${l.length} موظف - ${d}.pdf`, $('balAll'));
+});
 
 /* ---------- إنشاء حساب ---------- */
 $('toReg').addEventListener('click', async () => {
@@ -1860,6 +1964,7 @@ $('aTabs').querySelectorAll('[data-at]').forEach(b => b.addEventListener('click'
   $('aTabs').querySelectorAll('[data-at]').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('#v-admin .apane').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== b.dataset.at));
   if (b.dataset.at === 'exp' && !S.allExp && S.adm) loadAllExp();
+  if (b.dataset.at === 'bal') { balFill(); renderBal(); }
   renderSubNav();
 }));
 
@@ -2292,11 +2397,12 @@ function tafqeetSAR(v) {
   return 'فقط ' + p.join(' و') + ' لا غير';
 }
 // صفحة «مطابقة الرصيد» للطباعة/PDF — بنفس شكل نموذج طلب الاعتماد. الرصيد = قيمة العهدة من شيت العهدة (الدفتر)
-function balPageHtml(name, user) {
-  const e = empOf(user) || {};
-  const bal = r2(num(e.custody));
+function balPageHtml(name, user, asOf, e0, amt) {
+  const e = e0 || empOf(user) || {};
+  const bal = r2(amt !== undefined && amt !== null && String(amt).trim() !== '' ? num(amt) : num(e.custody));
   const custNo = String(e.id || '').trim();
-  const d = new Date(), dd = String(d.getDate()).padStart(2, '0'), mm = String(d.getMonth() + 1).padStart(2, '0');
+  const am = String(asOf || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const d = am ? new Date(+am[1], +am[2] - 1, +am[3]) : new Date(), dd = String(d.getDate()).padStart(2, '0'), mm = String(d.getMonth() + 1).padStart(2, '0');
   return `<div class="page">
       <div class="pf-head"><img class="pf-logo" src="${LOGO}" alt="شعار أرابيكا ستار">
         <div class="pf-title"><p class="ar">شركة ستار العربية</p><p class="en">Arabian Star Company</p><p class="t1 pf-u">مطابقة رصيد عهدة</p><p class="t2 pf-u">Custody Balance Confirmation</p></div></div>
