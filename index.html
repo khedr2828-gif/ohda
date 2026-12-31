@@ -2307,8 +2307,7 @@ function buildSettlePages() {
       ${pages.length > 1 ? `<div class="pf-page">صفحة ${pi + 1} من ${pages.length}</div>` : ''}
     </div>`;
   }).join('');
-  // آخر صفحة: مطابقة رصيد العهدة (للموظف المحدد بس)
-  if (st.user) $('printArea').innerHTML += balPageHtml(st.name, st.user);
+  // مطابقة الرصيد مش بتتطبع تلقائياً مع النموذج — بتتطبع من تبويب «مطابقة الرصيد» بس
 }
 
 function settleFileName(ext) {
